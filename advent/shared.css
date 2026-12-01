@@ -110,7 +110,7 @@ main.play {
   position: relative; display: grid; place-items: center;
   background: var(--paper); cursor: pointer; font-family: var(--serif);
 }
-.cell.bad { animation: badflash 2.4s ease; }
+.bad { animation: badflash 2.4s ease; }
 @keyframes badflash { 0%, 70% { background: var(--bad); } 100% { } }
 .locked .cell, .locked .grid { cursor: default; }
 

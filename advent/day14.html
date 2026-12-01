@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Day 14</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎄</text></svg>">
+<link rel="stylesheet" href="shared.css">
+<style>
+  .grid.ng { background: transparent; border: 0; gap: var(--g); }
+  .grid.ng .cell { border: 1.5px solid var(--line-strong); border-radius: 6px; }
+  .ineq { position: absolute; transform: translate(-50%, -50%); font: 800 clamp(13px, 4vw, 18px)/1 var(--sans); color: var(--red); pointer-events: none; }
+</style>
+</head>
+<body>
+<script src="shared.js"></script>
+<script src="grid.js"></script>
+<script src="numgrid.js"></script>
+<script>
+'use strict';
+const P = /*PUZZLE*/{"n":6,"givens":{},"ineq":[[28,29],[32,33],[16,17],[3,9],[34,28],[25,31],[10,11],[14,13],[16,10],[34,35],[24,25],[18,24],[28,27],[14,15]],"solution":[6,3,4,2,5,1,2,1,6,3,4,5,1,4,2,5,3,6,3,2,5,1,6,4,4,5,1,6,2,3,5,6,3,4,1,2]}/*END*/;
+Advent.start({
+  day: 14,
+  title: 'Futoshiki',
+  rules: `<p>Fill the grid with 1–6 so that each row and each column contains every digit once.</p>
+    <ul><li>Every inequality sign between two cells must hold. The sign points to the smaller number.</li></ul>`,
+  mount(game) {
+    const n = P.n, G = 3.2; // gap in % of board width
+    const givens = Object.fromEntries(Object.entries(P.givens).map(([k, v]) => [+k, v]));
+    mountNumGrid(game, {
+      rows: n, cols: n, digits: n, solution: P.solution, givens,
+      decorate(B) {
+        B.grid.style.setProperty('--g', G + '%');
+        const s = (100 - (n - 1) * G) / n;
+        for (const [a, b] of P.ineq) { // value[a] < value[b]
+          const lo = Math.min(a, b), hi = Math.max(a, b);
+          const r = Math.floor(lo / n), c = lo % n, horiz = hi === lo + 1;
+          let sym;
+          if (horiz) sym = a === lo ? '<' : '>';
+          else sym = a === lo ? '∧' : '∨';
+          const e = game.el('div', { class: 'ineq' }, sym);
+          if (horiz) { e.style.left = ((c + 1) * s + (c + .5) * G) + '%'; e.style.top = ((r + .5) * s + r * G) + '%'; }
+          else { e.style.left = ((c + .5) * s + c * G) + '%'; e.style.top = ((r + 1) * s + (r + .5) * G) + '%'; }
+          B.wrap.append(e);
+        }
+      },
+    });
+  },
+});
+</script>
+</body>
+</html>

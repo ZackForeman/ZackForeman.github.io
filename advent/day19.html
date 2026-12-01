@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Day 19</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎄</text></svg>">
+<link rel="stylesheet" href="shared.css">
+<style>
+  .grid { background: var(--paper); gap: 0; border: 2px solid var(--line-strong); border-radius: 8px; }
+  .cell { font: 700 clamp(15px, 4.8vw, 22px) var(--sans); color: var(--ink); background: transparent; position: relative; z-index: 2; }
+  .gwrap svg line { stroke-linecap: round; }
+  .wlist { width: var(--board); display: flex; flex-wrap: wrap; gap: 6px 14px; justify-content: center; font: 600 15px var(--sans); letter-spacing: .5px; }
+  .wlist span.f { text-decoration: line-through; color: var(--ink-soft); opacity: .6; }
+</style>
+</head>
+<body>
+<script src="shared.js"></script>
+<script src="grid.js"></script>
+<script>
+'use strict';
+const P = /*PUZZLE*/{"n":11,"grid":["SLDMELHNWFN","HOLLYDHHERU","FYHSAHAHFAI","RSRATSNGCCU","OKEAFKAIESC","SNETTIMEKLA","TRDCKLWLELN","WKNOWIOSOWD","ICICLENRECL","IYEOCISMAAE","HERATCCWWCI"],"words":{"REINDEER":[[10,2],[3,2]],"MITTENS":[[5,6],[5,0]],"SNOWMAN":[[9,6],[3,6]],"TINSEL":[[10,4],[5,9]],"WREATH":[[7,0],[2,5]],"ICICLE":[[8,0],[8,5]],"SLEIGH":[[7,7],[2,7]],"CANDLE":[[4,10],[9,10]],"COCOA":[[6,3],[10,3]],"CAROL":[[10,9],[6,5]],"FROST":[[2,0],[6,0]],"HOLLY":[[1,0],[1,4]],"SCARF":[[4,9],[0,9]],"STAR":[[3,5],[3,2]]}}/*END*/;
+const HUES = ['#f4b6b0', '#bfe0b8', '#f6dc8c', '#b9cdee', '#e2c3e6', '#f7c9a1', '#b8e3dc'];
+Advent.start({
+  day: 19,
+  title: 'Word Search',
+  rules: `<p>A breather day! Find all ${Object.keys(P.words).length} wintry words hidden in the grid.</p>
+    <ul><li>Words run in any of the eight directions, forwards or backwards.</li>
+    <li>Drag from the first letter to the last.</li></ul>`,
+  mount(game) {
+    const n = P.n, letters = P.grid.join('');
+    const st = game.state || [];
+    const B = Grid.board(game, n, n, { overlay: true });
+    B.overlay.style.zIndex = 1;
+    B.cells.forEach((c, i) => { c.textContent = letters[i]; });
+    const gFound = Grid.svg('g'), gDrag = Grid.svg('g');
+    B.overlay.append(gFound, gDrag);
+    const list = game.el('div', { class: 'wlist' });
+    const items = {};
+    for (const w of Object.keys(P.words).sort()) { items[w] = game.el('span', {}, w); list.append(items[w]); }
+    game.board.append(list);
+
+    const pill = (g, a, b, color) => {
+      g.append(Grid.svg('line', { x1: a % n + .5, y1: Math.floor(a / n) + .5, x2: b % n + .5, y2: Math.floor(b / n) + .5,
+        stroke: color, 'stroke-width': .78, opacity: .85 }));
+    };
+    function render() {
+      gFound.innerHTML = '';
+      st.forEach((w, k) => {
+        const [[r1, c1], [r2, c2]] = P.words[w];
+        pill(gFound, r1 * n + c1, r2 * n + c2, HUES[k % HUES.length]);
+      });
+      for (const w in items) items[w].classList.toggle('f', st.includes(w));
+      game.status.textContent = `${st.length} of ${Object.keys(P.words).length} found`;
+    }
+    function lineCells(a, b) {
+      const r1 = Math.floor(a / n), c1 = a % n, r2 = Math.floor(b / n), c2 = b % n;
+      const dr = Math.sign(r2 - r1), dc = Math.sign(c2 - c1), len = Math.max(Math.abs(r2 - r1), Math.abs(c2 - c1));
+      if (!(r1 === r2 || c1 === c2 || Math.abs(r2 - r1) === Math.abs(c2 - c1))) return null;
+      return Array.from({ length: len + 1 }, (_, k) => (r1 + dr * k) * n + c1 + dc * k);
+    }
+    let start = -1, end = -1;
+    B.grid.addEventListener('pointerdown', e => {
+      if (game.done) return;
+      const i = Grid.cellAt(e.clientX, e.clientY); if (i < 0) return;
+      e.preventDefault(); start = end = i; drawDrag();
+    });
+    addEventListener('pointermove', e => {
+      if (start < 0) return;
+      const i = Grid.cellAt(e.clientX, e.clientY);
+      if (i >= 0 && lineCells(start, i)) { end = i; drawDrag(); }
+    });
+    addEventListener('pointerup', () => {
+      if (start < 0) return;
+      const cells = lineCells(start, end);
+      const word = cells ? cells.map(i => letters[i]).join('') : '';
+      const rev = [...word].reverse().join('');
+      const hit = Object.keys(P.words).find(w => (w === word || w === rev) && !st.includes(w));
+      start = end = -1; gDrag.innerHTML = '';
+      if (hit) {
+        // confirm the positions match the hidden placement
+        const [[r1, c1], [r2, c2]] = P.words[hit], a = r1 * n + c1, b = r2 * n + c2;
+        if ((cells[0] === a && cells[cells.length - 1] === b) || (cells[0] === b && cells[cells.length - 1] === a)) {
+          st.push(hit); game.save(st); render();
+          if (st.length === Object.keys(P.words).length) game.solve();
+        }
+      }
+    });
+    function drawDrag() { gDrag.innerHTML = ''; pill(gDrag, start, end, 'rgba(201,154,59,.55)'); }
+    render();
+  },
+});
+</script>
+</body>
+</html>

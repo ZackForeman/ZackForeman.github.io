@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Day 7</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎄</text></svg>">
+<link rel="stylesheet" href="shared.css">
+<style>
+  .grid { background: var(--line); gap: 1px; }
+  .cell.on { background: #f6e6c4; }
+  .num { position: relative; z-index: 3; width: 62%; height: 62%; border-radius: 50%; display: grid; place-items: center;
+    background: var(--green-deep); color: var(--cream); font: 700 clamp(14px, 4.6vw, 20px) var(--sans); pointer-events: none; }
+  .gwrap svg { z-index: 2; }
+</style>
+</head>
+<body>
+<script src="shared.js"></script>
+<script src="grid.js"></script>
+<script>
+'use strict';
+const P = /*PUZZLE*/{"n":7,"checkpoints":[12,7,20,22,15,30,42,39,40,24,34],"solution":[12,11,10,9,8,7,0,1,2,3,4,5,6,13,20,19,18,17,16,23,22,15,14,21,28,29,30,37,36,35,42,43,44,45,38,39,46,47,48,41,40,33,32,31,24,25,26,27,34]}/*END*/;
+Advent.start({
+  day: 7,
+  title: 'Numbered Path',
+  rules: `<p>Draw one continuous path that starts at <b>1</b>, passes through the numbers in order, ends on the highest number and <b>fills every cell</b>.</p>
+    <ul><li>Drag from 1 (or from the end of your path) to extend it. Drag back over it to undo steps.</li>
+    <li>Tap any cell on your path to cut the path back to there.</li></ul>`,
+  mount(game) {
+    const n = P.n, N = n * n, cps = P.checkpoints;
+    const label = {}; cps.forEach((c, k) => { label[c] = k + 1; });
+    let path = game.state || [];
+    const B = Grid.board(game, n, n, { overlay: true });
+    B.cells.forEach((c, i) => { if (label[i]) c.append(game.el('div', { class: 'num' }, String(label[i]))); });
+    const line = Grid.svg('polyline', { fill: 'none', stroke: '#b3282d', 'stroke-width': .36, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', opacity: .85 });
+    B.overlay.append(line);
+
+    const nextNumber = () => { let k = 0; for (const c of path) if (label[c] === k + 1) k++; return k + 1; };
+    function render() {
+      const on = new Set(path);
+      B.cells.forEach((c, i) => c.classList.toggle('on', on.has(i)));
+      line.setAttribute('points', path.map(i => `${i % n + .5},${Math.floor(i / n) + .5}`).join(' '));
+      game.status.textContent = `${path.length} / ${N} cells`;
+    }
+    function commit() {
+      game.save(path); render();
+      if (path.length === N && path[N - 1] === cps[cps.length - 1] && nextNumber() === cps.length + 1) game.solve();
+    }
+    function tryStep(i) {
+      const last = path[path.length - 1];
+      if (path.length > 1 && i === path[path.length - 2]) { path.pop(); return true; }
+      if (path.includes(i)) return false;
+      const lr = Math.floor(last / n), lc = last % n, r = Math.floor(i / n), c = i % n;
+      if (Math.abs(lr - r) + Math.abs(lc - c) !== 1) return false;
+      if (label[i] && label[i] !== nextNumber()) return false;
+      if (last === cps[cps.length - 1]) return false;
+      path.push(i); return true;
+    }
+    let dragging = false;
+    B.grid.addEventListener('pointerdown', e => {
+      if (game.done) return;
+      const i = Grid.cellAt(e.clientX, e.clientY);
+      if (i < 0) return;
+      e.preventDefault();
+      if (!path.length) { if (i === cps[0]) { path = [i]; dragging = true; commit(); } return; }
+      const k = path.indexOf(i);
+      if (k >= 0) { path = path.slice(0, k + 1); dragging = true; commit(); }
+    });
+    addEventListener('pointermove', e => {
+      if (!dragging || game.done) return;
+      const i = Grid.cellAt(e.clientX, e.clientY);
+      if (i < 0 || i === path[path.length - 1]) return;
+      if (tryStep(i)) commit();
+    });
+    addEventListener('pointerup', () => { dragging = false; });
+    addEventListener('pointercancel', () => { dragging = false; });
+
+    game.check(() => {
+      let k = 0;
+      while (k < path.length && path[k] === P.solution[k]) k++;
+      for (let j = k; j < path.length; j++) game.flash(B.cells[path[j]]);
+      return path.length - k;
+    });
+    game.button('Undo', () => { if (path.length > 1) { path.pop(); commit(); } });
+    game.button('Clear', () => { path = []; commit(); });
+    render();
+  },
+});
+</script>
+</body>
+</html>

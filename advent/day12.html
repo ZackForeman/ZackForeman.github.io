@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Day 12</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎄</text></svg>">
+<link rel="stylesheet" href="shared.css">
+<style>
+  .sl { width: var(--board); aspect-ratio: 1; touch-action: none; user-select: none; -webkit-user-select: none; background: var(--paper); border-radius: 8px; box-shadow: inset 0 0 0 1.5px var(--line); }
+  .sl .e { stroke-linecap: round; }
+  .sl .e.bad { stroke: #e06a62 !important; stroke-width: .16 !important; }
+  .sl text { font: 700 .55px var(--serif); fill: var(--green-deep); text-anchor: middle; dominant-baseline: central; }
+</style>
+</head>
+<body>
+<script src="shared.js"></script>
+<script src="grid.js"></script>
+<script>
+'use strict';
+const P = /*PUZZLE*/{"n":8,"clues":{"0":2,"2":1,"8":1,"11":2,"12":3,"13":2,"14":0,"15":0,"24":1,"26":0,"30":1,"36":1,"38":3,"41":0,"44":3,"51":0,"52":2,"56":3,"57":3,"60":1,"63":0},"solution":[[0,1],[0,9],[1,2],[2,11],[9,18],[11,20],[13,14],[13,22],[14,23],[18,27],[20,21],[21,22],[23,24],[24,33],[27,36],[32,33],[32,41],[36,45],[41,42],[42,43],[43,52],[45,54],[49,50],[49,58],[50,51],[51,52],[54,63],[58,59],[59,68],[63,72],[64,65],[64,73],[65,74],[68,69],[69,78],[72,73],[74,75],[75,76],[76,77],[77,78]]}/*END*/;
+Advent.start({
+  day: 12,
+  title: 'Slitherlink',
+  rules: `<p>Connect the dots to draw a single closed loop that never crosses or touches itself.</p>
+    <ul><li>Each number tells how many of the four sides around it are part of the loop.</li>
+    <li>Tap between two dots to draw a line, tap again for × (definitely no line), and a third time to clear. Drag to paint several.</li></ul>`,
+  mount(game) {
+    const n = P.n, V = n + 1, K = Grid.key, PAD = .4;
+    const sol = new Set(P.solution.map(([a, b]) => K(a, b)));
+    const st = game.state || {};
+    const svg = Grid.svg('svg', { class: 'sl', viewBox: `${-PAD} ${-PAD} ${n + 2 * PAD} ${n + 2 * PAD}` });
+    for (const [k, v] of Object.entries(P.clues)) {
+      const t = Grid.svg('text', { x: (k % n) + .5, y: Math.floor(k / n) + .5 }); t.textContent = v; svg.append(t);
+    }
+    const edgeEls = {};
+    const lines = Grid.svg('g'), dots = Grid.svg('g');
+    svg.append(lines, dots);
+    const addEdge = (a, b, x1, y1, x2, y2) => {
+      const k = K(a, b);
+      const ln = Grid.svg('line', { x1, y1, x2, y2, class: 'e' });
+      const x = Grid.svg('text', { x: (x1 + x2) / 2, y: (y1 + y2) / 2, style: 'font: 600 .32px sans-serif; fill: #b4a88f' });
+      x.textContent = '×';
+      lines.append(ln, x);
+      edgeEls[k] = { ln, x };
+    };
+    for (let r = 0; r <= n; r++) for (let c = 0; c <= n; c++) {
+      const v = r * V + c;
+      if (c < n) addEdge(v, v + 1, c, r, c + 1, r);
+      if (r < n) addEdge(v, v + V, c, r, c, r + 1);
+      dots.append(Grid.svg('circle', { cx: c, cy: r, r: .07, fill: '#3b332a' }));
+    }
+    game.board.append(svg);
+
+    function render() {
+      for (const [k, { ln, x }] of Object.entries(edgeEls)) {
+        const s = st[k] || 0;
+        ln.setAttribute('stroke', s === 1 ? '#24503a' : 'transparent');
+        ln.setAttribute('stroke-width', s === 1 ? .12 : .1);
+        x.style.display = s === 2 ? '' : 'none';
+      }
+    }
+    function commit() {
+      game.save(st); render();
+      const on = Object.keys(st).filter(k => st[k] === 1);
+      if (on.length === sol.size && on.every(k => sol.has(k))) game.solve();
+    }
+    function edgeAt(e) {
+      const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
+      const p = pt.matrixTransform(svg.getScreenCTM().inverse());
+      const rx = Math.round(p.x), ry = Math.round(p.y), dx = Math.abs(p.x - rx), dy = Math.abs(p.y - ry);
+      if (Math.min(dx, dy) > .38) return null;
+      if (dy < dx) { const c = Math.floor(p.x), r = ry; if (c < 0 || c >= n || r < 0 || r > n) return null; return K(r * V + c, r * V + c + 1); }
+      const r = Math.floor(p.y), c = rx; if (r < 0 || r >= n || c < 0 || c > n) return null; return K(r * V + c, (r + 1) * V + c);
+    }
+    let painting = null; const seen = new Set();
+    svg.addEventListener('pointerdown', e => {
+      if (game.done) return;
+      const k = edgeAt(e); if (!k) return;
+      e.preventDefault();
+      st[k] = ((st[k] || 0) + 1) % 3; painting = st[k]; seen.clear(); seen.add(k); commit();
+    });
+    addEventListener('pointermove', e => {
+      if (painting === null || game.done) return;
+      const k = edgeAt(e); if (!k || seen.has(k)) return;
+      seen.add(k); st[k] = painting; commit();
+    });
+    addEventListener('pointerup', () => { painting = null; });
+    game.check(() => {
+      let bad = 0;
+      for (const [k, v] of Object.entries(st)) {
+        if ((v === 1 && !sol.has(k)) || (v === 2 && sol.has(k))) {
+          bad++;
+          const { ln } = edgeEls[k];
+          if (v === 2) ln.setAttribute('stroke', '#e06a62');
+          ln.classList.add('bad'); setTimeout(() => { ln.classList.remove('bad'); render(); }, 2400);
+        }
+      }
+      return bad;
+    });
+    game.button('Clear', () => { if (confirm('Clear the board?')) { for (const k in st) delete st[k]; commit(); } });
+    render();
+  },
+});
+</script>
+</body>
+</html>

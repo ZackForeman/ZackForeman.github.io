@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Day 10</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎄</text></svg>">
+<link rel="stylesheet" href="shared.css">
+<style>
+  .grid { background: #3b332a; gap: 0; }
+  .cell { font-size: clamp(18px, 6vw, 28px); }
+  .cell .star { color: #b8860b; text-shadow: 0 1px 0 #fff8; font-size: 1.1em; }
+  .cell .x { color: rgba(43,38,32,.45); font: 600 .75em var(--sans); }
+</style>
+</head>
+<body>
+<script src="shared.js"></script>
+<script src="grid.js"></script>
+<script>
+'use strict';
+const P = /*PUZZLE*/{"n":10,"k":2,"regions":[6,6,6,6,8,8,8,1,1,1,6,6,6,6,8,8,8,1,3,3,6,6,6,9,8,8,8,3,3,3,6,6,6,9,9,8,8,8,5,5,6,6,4,9,9,9,8,5,5,5,6,6,4,9,9,9,8,8,5,5,0,4,4,4,2,2,5,5,5,5,0,4,4,4,2,7,5,5,5,5,0,0,4,2,2,7,5,7,7,7,0,0,0,2,2,7,7,7,7,7],"solution":[7,9,11,15,27,29,31,33,46,48,52,54,60,66,72,74,80,88,93,95]}/*END*/;
+const COLORS = ['#f4c7c3', '#c8e0c4', '#f9e3a8', '#c9d8f0', '#e6cfe8', '#f8d3b0', '#cfe8e4', '#e3dcc0', '#dcc6b0', '#f1c6d8'];
+
+Advent.start({
+  day: 10,
+  title: 'Star Battle',
+  rules: `<p>Place <b>two</b> stars in every row, every column and every coloured region.</p>
+    <ul><li>Stars may never touch, not even diagonally.</li>
+    <li>Tap once for <b>×</b> and twice for a star. Drag to mark several ×s at once.</li></ul>`,
+  mount(game) {
+    const n = P.n, reg = P.regions;
+    const st = game.state || Array(n * n).fill(0);
+    const B = Grid.board(game, n, n);
+    B.cells.forEach((c, i) => {
+      const r = Math.floor(i / n), col = i % n, sh = [];
+      if (r > 0 && reg[i - n] !== reg[i]) sh.push('inset 0 2px 0 #3b332a');
+      if (r < n - 1 && reg[i + n] !== reg[i]) sh.push('inset 0 -2px 0 #3b332a');
+      if (col > 0 && reg[i - 1] !== reg[i]) sh.push('inset 2px 0 0 #3b332a');
+      if (col < n - 1 && reg[i + 1] !== reg[i]) sh.push('inset -2px 0 0 #3b332a');
+      sh.push('inset 0 0 0 .5px rgba(59,51,42,.35)');
+      c.style.background = COLORS[reg[i]];
+      c.style.boxShadow = sh.join(',');
+    });
+
+    function render() {
+      B.cells.forEach((c, i) => {
+        c.innerHTML = st[i] === 2 ? '<span class="star">★</span>' : st[i] === 1 ? '<span class="x">×</span>' : '';
+      });
+    }
+    function commit() {
+      game.save(st); render();
+      const crowns = st.map((v, i) => v === 2 ? i : -1).filter(i => i >= 0);
+      if (crowns.length === P.solution.length && crowns.every(i => P.solution.includes(i))) game.solve();
+    }
+    Grid.paint(game, B.grid,
+      i => { st[i] = (st[i] + 1) % 3; commit(); return st[i] === 2 ? undefined : st[i]; },
+      (i, v) => { if (st[i] !== 2) { st[i] = v; commit(); } });
+
+    game.check(() => {
+      let bad = 0;
+      st.forEach((v, i) => {
+        const inSol = P.solution.includes(i);
+        if ((v === 2 && !inSol) || (v === 1 && inSol)) { bad++; game.flash(B.cells[i]); }
+      });
+      return bad;
+    });
+    game.button('Clear', () => { if (confirm('Clear the board?')) { st.fill(0); commit(); } });
+    render();
+  },
+});
+</script>
+</body>
+</html>

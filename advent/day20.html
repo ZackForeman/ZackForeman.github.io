@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Day 20</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎄</text></svg>">
+<link rel="stylesheet" href="shared.css">
+<style>
+  .grid { background: #ddd0b4; }
+  .cell .pearl { width: 62%; height: 62%; border-radius: 50%; position: relative; z-index: 3; pointer-events: none; }
+  .cell .pearl.W { background: #fffdf8; border: 2.5px solid #3b332a; }
+  .cell .pearl.B { background: #3b332a; border: 2.5px solid #3b332a; }
+  .cell.xx::after { content: '×'; color: #a8977a; font: 600 clamp(14px, 4vw, 20px) var(--sans); }
+  .gwrap svg { z-index: 2; }
+</style>
+</head>
+<body>
+<script src="shared.js"></script>
+<script src="grid.js"></script>
+<script>
+'use strict';
+const P = /*PUZZLE*/{"n":8,"circles":{"2":"W","5":"W","7":"B","33":"W","34":"B","60":"B","62":"B","16":"W","24":"W","26":"W","27":"W","31":"W","35":"W"},"solution":[[1,2],[1,9],[2,3],[3,11],[4,5],[4,12],[5,6],[6,7],[7,15],[8,9],[8,16],[11,12],[15,23],[16,24],[18,19],[18,26],[19,27],[23,31],[24,32],[26,34],[27,35],[31,39],[32,33],[33,34],[35,43],[37,38],[37,45],[38,39],[43,44],[44,52],[45,46],[46,54],[52,60],[54,62],[60,61],[61,62]]}/*END*/;
+Advent.start({
+  day: 20,
+  title: 'Masyu',
+  rules: `<p>Draw a single closed loop through the centres of cells. It must pass through every pearl.</p>
+    <ul><li><b>White pearl:</b> the loop goes straight through, and turns in the cell before or after it (or both).</li>
+    <li><b>Black pearl:</b> the loop turns on it, then goes straight for at least two cells in both directions.</li>
+    <li>The loop never crosses or touches itself. Drag between cells to draw and drag again to erase. Tap a cell to mark it ×.</li></ul>`,
+  mount(game) {
+    const n = P.n, K = Grid.key;
+    const sol = new Set(P.solution.map(([a, b]) => K(a, b)));
+    const st = game.state || { e: [], x: [] };
+    const edges = new Set(st.e), crosses = new Set(st.x);
+    const B = Grid.board(game, n, n, { overlay: true });
+    for (const [k, v] of Object.entries(P.circles)) B.cells[+k].append(game.el('div', { class: 'pearl ' + v }));
+    const g = Grid.svg('g'); B.overlay.append(g);
+    const deg = i => [i - n, i + n, i - 1, i + 1].filter(j => edges.has(K(i, j))).length;
+    function render() {
+      g.innerHTML = '';
+      for (const k of edges) {
+        const [a, b] = k.split('-').map(Number);
+        g.append(Grid.svg('line', { x1: a % n + .5, y1: Math.floor(a / n) + .5, x2: b % n + .5, y2: Math.floor(b / n) + .5,
+          stroke: '#b3282d', 'stroke-width': .2, 'stroke-linecap': 'round' }));
+      }
+      B.cells.forEach((c, i) => c.classList.toggle('xx', crosses.has(i) && deg(i) === 0));
+    }
+    function commit() {
+      st.e = [...edges]; st.x = [...crosses];
+      game.save(st); render();
+      if (edges.size === sol.size && [...edges].every(k => sol.has(k))) game.solve();
+    }
+    Grid.edges(game, B.grid, n, n, (a, b, mode) => {
+      const k = K(a, b);
+      if (mode === null) mode = !edges.has(k);
+      if (mode && !edges.has(k) && deg(a) < 2 && deg(b) < 2) { edges.add(k); crosses.delete(a); crosses.delete(b); }
+      if (!mode) edges.delete(k);
+      commit(); return mode;
+    }, i => {
+      if (deg(i) > 0 || P.circles[i]) return;
+      crosses.has(i) ? crosses.delete(i) : crosses.add(i); commit();
+    });
+    game.check(() => {
+      const bad = new Set();
+      for (const k of edges) if (!sol.has(k)) k.split('-').forEach(v => bad.add(+v));
+      const onSol = new Set(); for (const k of sol) k.split('-').forEach(v => onSol.add(+v));
+      for (const i of crosses) if (onSol.has(i)) bad.add(i);
+      bad.forEach(i => game.flash(B.cells[i]));
+      return bad.size;
+    });
+    game.button('Clear', () => { if (confirm('Clear the board?')) { edges.clear(); crosses.clear(); commit(); } });
+    render();
+  },
+});
+</script>
+</body>
+</html>

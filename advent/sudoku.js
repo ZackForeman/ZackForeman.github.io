@@ -27,7 +27,8 @@ function mountSudoku(game, P) {
     .sc .notes span { display: grid; place-items: center; }
     .sc .notes span.hl { color: var(--red); font-weight: 800; }
     .killer .sc .notes { inset: 9px 2px 1px 2px; }
-    .sc .cage { position: absolute; pointer-events: none; border: 0 dashed #8b7a5c; }
+    .cages { position: absolute; inset: 2.5px; width: calc(100% - 5px); height: calc(100% - 5px); pointer-events: none; overflow: visible; }
+    .cages path { fill: none; stroke: #8b6f4a; stroke-width: .022; stroke-dasharray: .07 .05; }
     .sc .sum { position: absolute; top: 1px; left: 2px; font: 700 clamp(8px, 2.3vw, 11px)/1 var(--sans); color: var(--wood); background: inherit; padding: 0 1px; z-index: 1; }
     .sudoku-pad { grid-template-columns: repeat(9, 1fr); }
     .sudoku-pad.row2 { grid-template-columns: repeat(3, 1fr); }
@@ -46,21 +47,7 @@ function mountSudoku(game, P) {
     const r = Math.floor(i / 9), c = i % 9;
     const cell = el('div', { class: `sc r${r} c${c}` + (givens[i] ? ' given' : ''), role: 'gridcell' });
     cell.addEventListener('pointerdown', e => { e.preventDefault(); sel = i; render(); });
-    if (cages) {
-      const k = cageOf[i];
-      const same = j => j >= 0 && j < N && cageOf[j] === k;
-      const up = r > 0 && same(i - 9), dn = r < 8 && same(i + 9), lf = c > 0 && same(i - 1), rt = c < 8 && same(i + 1);
-      const IN = 3, OUT = -1;
-      const cg = el('div', { class: 'cage' });
-      cg.style.top = (up ? OUT : IN) + 'px'; cg.style.bottom = (dn ? OUT : IN) + 'px';
-      cg.style.left = (lf ? OUT : IN) + 'px'; cg.style.right = (rt ? OUT : IN) + 'px';
-      if (!up) cg.style.borderTopWidth = '1.5px';
-      if (!dn) cg.style.borderBottomWidth = '1.5px';
-      if (!lf) cg.style.borderLeftWidth = '1.5px';
-      if (!rt) cg.style.borderRightWidth = '1.5px';
-      cell.append(cg);
-      if (Math.min(...cages[k][0]) === i) cell.append(el('span', { class: 'sum' }, String(cages[k][1])));
-    }
+    if (cages && Math.min(...cages[cageOf[i]][0]) === i) cell.append(el('span', { class: 'sum' }, String(cages[cageOf[i]][1])));
     const val = el('span', { class: 'val' });
     const notes = el('div', { class: 'notes' });
     for (let d = 1; d <= 9; d++) notes.append(el('span'));
@@ -68,7 +55,9 @@ function mountSudoku(game, P) {
     cells.push({ cell, val, notes });
     grid.append(cell);
   }
-  game.board.append(grid);
+  const holder = el('div', { style: 'position:relative' }, grid);
+  if (cages) holder.append(cageLayer(cages));
+  game.board.append(holder);
 
   const value = i => givens[i] || st.v[i];
   const peers = i => {
@@ -169,4 +158,46 @@ function mountSudoku(game, P) {
 
   if (game.done) pads.remove();
   render();
+}
+
+/** SVG layer with each cage drawn as a dashed polygon inset from its cells. */
+function cageLayer(cages) {
+  const NS = 'http://www.w3.org/2000/svg', D = .085;
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('class', 'cages'); svg.setAttribute('viewBox', '0 0 9 9');
+  for (const [cells] of cages) {
+    const inC = new Set(cells), edges = new Map();
+    const add = (x1, y1, x2, y2) => edges.set(`${x1},${y1}`, [x2, y2]);
+    for (const i of cells) {
+      const r = Math.floor(i / 9), c = i % 9;
+      if (r === 0 || !inC.has(i - 9)) add(c, r, c + 1, r);
+      if (c === 8 || !inC.has(i + 1)) add(c + 1, r, c + 1, r + 1);
+      if (r === 8 || !inC.has(i + 9)) add(c + 1, r + 1, c, r + 1);
+      if (c === 0 || !inC.has(i - 1)) add(c, r + 1, c, r);
+    }
+    // walk the boundary loop
+    const start = edges.keys().next().value.split(',').map(Number);
+    const pts = [start];
+    let cur = start;
+    for (let k = 0; k < 200; k++) {
+      const nx = edges.get(`${cur[0]},${cur[1]}`);
+      if (!nx || (nx[0] === start[0] && nx[1] === start[1])) break;
+      pts.push(nx); cur = nx;
+    }
+    // keep corners only, then offset each corner inward along both edge normals
+    const corners = pts.filter((p, k) => {
+      const a = pts[(k + pts.length - 1) % pts.length], b = pts[(k + 1) % pts.length];
+      return (p[0] - a[0]) * (b[1] - p[1]) !== (p[1] - a[1]) * (b[0] - p[0]);
+    });
+    const norm = (a, b) => { const dx = Math.sign(b[0] - a[0]), dy = Math.sign(b[1] - a[1]); return [-dy, dx]; };
+    const off = corners.map((p, k) => {
+      const a = corners[(k + corners.length - 1) % corners.length], b = corners[(k + 1) % corners.length];
+      const n1 = norm(a, p), n2 = norm(p, b);
+      return [p[0] + D * (n1[0] + n2[0]), p[1] + D * (n1[1] + n2[1])];
+    });
+    const path = document.createElementNS(NS, 'path');
+    path.setAttribute('d', 'M' + off.map(p => p.join(' ')).join('L') + 'Z');
+    svg.append(path);
+  }
+  return svg;
 }

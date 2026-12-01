@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Day 16</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎄</text></svg>">
+<link rel="stylesheet" href="shared.css">
+<style>
+  .ladder { width: min(94vw, 460px); display: flex; flex-direction: column; gap: 8px; }
+  .rung { display: grid; grid-template-columns: 34px auto 1fr; align-items: center; gap: 10px; padding: 8px; border-radius: 12px;
+    background: var(--paper); border: 2px solid var(--line); cursor: pointer; transition: transform .2s; }
+  .rung.sel { border-color: var(--gold); background: #fff6dc; }
+  .rung.end { background: #e7f0e3; border-style: dashed; }
+  .rung.end.locked { opacity: .55; cursor: default; }
+  .rung .arrows { display: grid; gap: 2px; }
+  .rung .arrows button { border: 0; background: #e4dccb; border-radius: 6px; height: 22px; font-size: 12px; cursor: pointer; padding: 0; }
+  .rung .arrows button:disabled { visibility: hidden; }
+  .letters { display: grid; grid-template-columns: repeat(4, 38px); gap: 4px; }
+  .letters span { height: 42px; display: grid; place-items: center; border-radius: 6px; background: #fff; border: 1.5px solid var(--line-strong);
+    font: 700 22px var(--sans); text-transform: uppercase; }
+  .rung .clue { font-size: 14px; line-height: 1.3; color: var(--ink); }
+  .endclue { text-align: center; font-size: 14px; color: var(--green-deep); padding: 4px 10px; }
+  .kb { display: grid; gap: 6px; width: min(98vw, 500px); }
+  .kb .krow { display: flex; gap: 5px; justify-content: center; }
+  .key { flex: 1; min-height: 48px; max-width: 44px; border: 0; border-radius: 6px; background: #e4dccb; font: 700 16px var(--sans); text-transform: uppercase; cursor: pointer; touch-action: manipulation; padding: 0; }
+  .key.wide { max-width: 68px; flex: 1.5; font-size: 18px; }
+  .is-solved .letters span { background: #c8e0c4; border-color: var(--green); }
+</style>
+</head>
+<body>
+<script src="shared.js"></script>
+<script>
+'use strict';
+// Middle rungs in scrambled order. Answers are lightly encoded so they aren't readable at a glance.
+const RUNGS = [
+  ['Zm9ybQ==', 'A document you fill in, or a shape'],
+  ['Ym9sZA==', 'Daring, or a heavy typeface'],
+  ['ZmFybQ==', 'Where a Christmas tree might be grown'],
+  ['Zm9sZA==', 'Crease the wrapping paper neatly'],
+  ['Zm9yZA==', 'Cross a river by wading through it'],
+];
+const ENDS = ['Y29sZA==', 'd2FybQ==']; // ladder top / bottom when the ladder reads one way
+const END_CLUE = 'Top and bottom: where you’ve just come in from, and how the fire makes you feel.';
+Advent.start({
+  day: 16,
+  title: 'Word Ladder',
+  rules: `<p>Five four-letter words hide behind the clues.</p>
+    <ul><li>Solve each one (tap a rung, then type).</li>
+    <li>Use ▲▼ to order them into a ladder in which each word changes exactly one letter from the one above it.</li>
+    <li>Once the ladder is right, the top and bottom rungs unlock. They share a single clue.</li></ul>`,
+  mount(game) {
+    const { el } = game;
+    const ans = RUNGS.map(([a]) => atob(a)), ends = ENDS.map(e => atob(e));
+    const st = game.state || { w: ['', '', '', '', ''], order: [0, 1, 2, 3, 4], top: '', bot: '' };
+    let sel = 0; // 0..4 = rung index (in RUNGS), 'top', 'bot'
+    const diff1 = (a, b) => [...a].filter((ch, i) => ch !== b[i]).length === 1;
+    const middleDone = () => st.w.every((w, i) => w === ans[i]);
+    const ladderOk = () => middleDone() && st.order.every((r, k) => k === 0 || diff1(ans[st.order[k - 1]], ans[r]));
+    const endAnswers = () => {
+      const first = ans[st.order[0]];
+      return diff1(first, ends[0]) ? [ends[0], ends[1]] : [ends[1], ends[0]];
+    };
+
+    const lad = el('div', { class: 'ladder' });
+    const kb = el('div', { class: 'kb' });
+    ['qwertyuiop', 'asdfghjkl', 'zxcvbnm-'].forEach(line => {
+      const kr = el('div', { class: 'krow' });
+      for (const ch of line) {
+        const b = el('button', { class: 'key' + (ch === '-' ? ' wide' : '') }, ch === '-' ? '⌫' : ch);
+        b.addEventListener('click', () => press(ch === '-' ? 'Backspace' : ch));
+        kr.append(b);
+      }
+      kb.append(kr);
+    });
+    game.board.append(lad, kb);
+
+    const letterBoxes = w => el('div', { class: 'letters' }, ...[0, 1, 2, 3].map(k => el('span', {}, w[k] || '')));
+    function endRow(which) {
+      const unlocked = ladderOk();
+      const row = el('div', { class: 'rung end' + (unlocked ? '' : ' locked') + (sel === which ? ' sel' : '') },
+        el('div'), letterBoxes(st[which]), el('div', { class: 'clue' }, unlocked ? (which === 'top' ? 'Top rung' : 'Bottom rung') : '🔒 Unlocks when the ladder is complete'));
+      row.addEventListener('click', () => { if (unlocked && !game.done) { sel = which; render(); } });
+      return row;
+    }
+    function render() {
+      lad.innerHTML = '';
+      lad.append(endRow('top'));
+      st.order.forEach((r, k) => {
+        const up = el('button', { 'aria-label': 'Move up' }, '▲'), down = el('button', { 'aria-label': 'Move down' }, '▼');
+        up.disabled = k === 0 || game.done; down.disabled = k === 4 || game.done;
+        up.addEventListener('click', e => { e.stopPropagation(); swap(k, k - 1); });
+        down.addEventListener('click', e => { e.stopPropagation(); swap(k, k + 1); });
+        const row = el('div', { class: 'rung' + (sel === r ? ' sel' : '') }, el('div', { class: 'arrows' }, up, down), letterBoxes(st.w[r]), el('div', { class: 'clue' }, RUNGS[r][1]));
+        row.addEventListener('click', () => { if (!game.done) { sel = r; render(); } });
+        lad.append(row);
+      });
+      lad.append(endRow('bot'));
+      if (ladderOk()) lad.append(el('div', { class: 'endclue' }, END_CLUE));
+    }
+    function swap(a, b) { [st.order[a], st.order[b]] = [st.order[b], st.order[a]]; commit(); }
+    function commit() {
+      const wasOk = commit.ok; commit.ok = ladderOk();
+      if (commit.ok && !wasOk && !game.done) { game.toast('Ladder complete! Now the top and bottom.'); sel = 'top'; }
+      game.save(st); render();
+      const [t, b] = endAnswers();
+      if (commit.ok && st.top === t && st.bot === b) { game.solve(); kb.remove(); render(); }
+    }
+    commit.ok = ladderOk();
+    function press(key) {
+      if (game.done) return;
+      const isEnd = sel === 'top' || sel === 'bot';
+      if (isEnd && !ladderOk()) return;
+      let w = isEnd ? st[sel] : st.w[sel];
+      if (key === 'Backspace') w = w.slice(0, -1);
+      else if (/^[a-z]$/.test(key) && w.length < 4) w += key;
+      else return;
+      if (isEnd) st[sel] = w; else st.w[sel] = w;
+      if (w.length === 4 && !isEnd) {
+        const next = st.order.find(r => st.w[r].length < 4);
+        if (next !== undefined) sel = next;
+      }
+      commit();
+      if (!isEnd && st.w.every(x => x.length === 4) && !middleDone()) game.toast('All filled, but something isn’t right yet');
+    }
+    addEventListener('keydown', e => {
+      if (e.metaKey || e.ctrlKey || e.altKey || game.done) return;
+      if (e.key === 'Backspace' || /^[a-zA-Z]$/.test(e.key)) { e.preventDefault(); press(e.key.length === 1 ? e.key.toLowerCase() : e.key); }
+    });
+    game.check(() => {
+      let bad = 0;
+      const rows = lad.querySelectorAll('.rung');
+      st.order.forEach((r, k) => {
+        const w = st.w[r];
+        if ([...w].some((ch, i) => ch !== ans[r][i])) { bad++; game.flash(rows[k + 1]); }
+      });
+      if (ladderOk()) {
+        const [t, b] = endAnswers();
+        if ([...st.top].some((ch, i) => ch !== t[i])) { bad++; game.flash(rows[0]); }
+        if ([...st.bot].some((ch, i) => ch !== b[i])) { bad++; game.flash(rows[rows.length - 1]); }
+      }
+      return bad;
+    });
+    if (game.done) kb.remove();
+    render();
+  },
+});
+</script>
+</body>
+</html>

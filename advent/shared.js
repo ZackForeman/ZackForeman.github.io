@@ -42,7 +42,7 @@ const Advent = (() => {
   }
 
   function fmt(ms) {
-    const s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, sec = s % 60;
+    const s = Math.max(0, Math.floor((ms || 0) / 1000)), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, sec = s % 60;
     return h ? `${h}:${pad2(m)}:${pad2(sec)}` : `${m}:${pad2(sec)}`;
   }
 
@@ -118,7 +118,8 @@ const Advent = (() => {
     const tick = () => {
       const left = unlockDate(day).getTime() - Date.now();
       if (left <= 0) return location.reload();
-      count.textContent = fmt(left);
+      const days = Math.floor(left / 86400000);
+      count.textContent = (days ? `${days} day${days === 1 ? '' : 's'}, ` : '') + fmt(left % 86400000);
     };
     tick(); setInterval(tick, 1000);
   }
@@ -159,7 +160,7 @@ const Advent = (() => {
 
     // Timer
     let startedAt = null, tickId = null;
-    const elapsedNow = () => run.elapsed + (startedAt ? Date.now() - startedAt : 0);
+    const elapsedNow = () => Math.max(0, run.elapsed + (startedAt ? Math.max(0, Date.now() - startedAt) : 0));
     const pause = () => { if (startedAt) { run.elapsed = elapsedNow(); startedAt = null; persist(); } };
     const resume = () => { if (!run.done && !startedAt && document.visibilityState === 'visible') startedAt = Date.now(); };
     document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' ? resume() : pause());

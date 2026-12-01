@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Day 8</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎄</text></svg>">
+<link rel="stylesheet" href="shared.css">
+</head>
+<body>
+<script src="shared.js"></script>
+<script src="grid.js"></script>
+<script src="tracks.js"></script>
+<script>
+'use strict';
+const P = /*PUZZLE*/{"n":8,"entry":1,"exit":6,"rows":[7,6,6,6,4,1,1,4],"cols":[2,5,3,7,6,5,3,4],"givens":{"8":"LU","62":"DL","20":"DR"},"solution":[[0,8],[0,1],[1,9],[9,17],[17,25],[25,33],[33,34],[26,34],[18,26],[18,19],[11,19],[3,11],[3,4],[4,12],[12,13],[5,13],[5,6],[6,7],[7,15],[15,23],[23,31],[30,31],[29,30],[21,29],[20,21],[20,28],[28,36],[35,36],[35,43],[43,51],[51,59],[59,60],[60,61],[61,62]]}/*END*/;
+Advent.start({
+  day: 8,
+  title: 'Train Tracks',
+  rules: `<p>Lay one continuous railway from <b style="color:var(--red)">A</b> to <b style="color:var(--red)">B</b>.</p>
+    <ul><li>The numbers give how many cells in each row and column contain track.</li>
+    <li>Track only goes straight or turns 90°. It never branches or crosses itself, and there are no separate loops.</li>
+    <li>Darker pieces are given. Drag between cells to lay track, and drag over it again to remove it. Tap an empty cell to mark it ×.</li></ul>`,
+  mount: game => mountTracks(game, P),
+});
+</script>
+</body>
+</html>

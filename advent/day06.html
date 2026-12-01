@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Day 6</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎄</text></svg>">
+<link rel="stylesheet" href="shared.css">
+</head>
+<body>
+<script src="shared.js"></script>
+<script src="grid.js"></script>
+<script src="nonogram.js"></script>
+<script>
+'use strict';
+const P = /*PUZZLE*/{"rows":[[2],[4],[2],[1,3],[6],[3,2],[8],[4,5],[2],[4]],"cols":[[1],[2],[4],[1,5,1],[3,3,2],[5,4],[1,5,1],[5],[2],[1]],"solution":["....##....","...####...","....##....","...#.###..","..######..","..###.##..",".########.","####.#####","....##....","...####..."]}/*END*/;
+Advent.start({
+  day: 6,
+  title: 'Nonogram',
+  rules: `<p>Shade cells to reveal a festive picture.</p>
+    <ul><li>The numbers beside each row and above each column give the lengths of its shaded runs, in order. Each run is separated from the next by at least one empty cell.</li>
+    <li>Choose <b>■ Fill</b> or <b>× Cross</b>, then tap or drag. Tap a marked cell again to clear it.</li></ul>`,
+  mount: game => mountNonogram(game, P, { solvedColor: 'var(--green)' }),
+});
+</script>
+</body>
+</html>

@@ -133,6 +133,8 @@ if (s25 !== 'hidden') {
 }
 
 Advent.previewBadge();
+// Coming back via the browser's back button can show a cached page; refresh so new solves and doors show.
+addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
 
 // Gentle snow
 (() => {
