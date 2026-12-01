@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Day 11</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎄</text></svg>">
+<link rel="stylesheet" href="shared.css">
+<style>
+  .xw { display: grid; grid-template-columns: repeat(5, 1fr); width: min(80vw, 340px); aspect-ratio: 1; border: 2.5px solid var(--ink); background: var(--ink); gap: 1.5px; touch-action: manipulation; }
+  .xc { position: relative; background: var(--paper); display: grid; place-items: center; font: 700 clamp(22px, 7vw, 32px) var(--sans); text-transform: uppercase; color: var(--ink); cursor: pointer; }
+  .xc.blk { background: var(--ink); cursor: default; }
+  .xc .no { position: absolute; top: 2px; left: 3px; font: 600 11px var(--sans); color: var(--ink-soft); }
+  .xc.word { background: #f3e3b9; }
+  .xc.sel { background: var(--sel); }
+  .is-solved .xc { color: var(--green); }
+  .clue-bar { width: min(94vw, 460px); min-height: 48px; padding: 10px 14px; border-radius: 10px; background: #e7f0e3; color: var(--green-deep); font-size: 16px; display: flex; gap: 10px; align-items: center; cursor: pointer; }
+  .clue-bar b { white-space: nowrap; }
+  .clues { width: min(94vw, 460px); display: grid; grid-template-columns: 1fr 1fr; gap: 12px; font-size: 14px; }
+  .clues h3 { margin: 0 0 4px; font: 700 14px var(--serif); color: var(--green); text-transform: uppercase; letter-spacing: 1px; }
+  .clues p { margin: 3px 0; cursor: pointer; } .clues p.cur { background: var(--sel); border-radius: 4px; }
+  .kb { display: grid; gap: 6px; width: min(98vw, 500px); }
+  .kb .krow { display: flex; gap: 5px; justify-content: center; }
+  .key { flex: 1; min-height: 48px; max-width: 44px; border: 0; border-radius: 6px; background: #e4dccb; font: 700 16px var(--sans); text-transform: uppercase; cursor: pointer; touch-action: manipulation; padding: 0; }
+  .key.wide { max-width: 68px; flex: 1.5; font-size: 18px; }
+</style>
+</head>
+<body>
+<script src="shared.js"></script>
+<script>
+'use strict';
+const GRID = ['#SIP#', 'INNER', 'COCOA', 'YOUNG', '#PRY#'];
+const CLUES = {
+  across: { 1: 'Take a small taste of mulled wine', 4: '___ circle (your closest friends)', 6: 'Hot chocolate, by another name', 7: '"The night is ___!"', 8: 'Be nosy about what’s under the tree' },
+  down: { 1: 'Hunt for hidden presents, say', 2: 'Bring upon yourself, like a late fee', 3: 'Showy, many-petalled pink flower', 4: 'Like a winter pavement', 5: 'Duster, perhaps' },
+};
+Advent.start({
+  day: 11,
+  title: 'Mini Crossword',
+  rules: `<p>A pocket-sized crossword. Fill in every answer.</p>
+    <ul><li>Tap a square to select it, and tap it again (or the clue bar) to switch between across and down.</li>
+    <li>Type with the keyboard below. <b>Check</b> highlights wrong letters.</li></ul>`,
+  mount(game) {
+    const { el } = game;
+    const N = 5, sol = GRID.join('').toLowerCase();
+    const st = game.state || Array(25).fill('');
+    // numbering
+    const num = {}, starts = { across: {}, down: {} };
+    let k = 1;
+    for (let i = 0; i < 25; i++) {
+      if (sol[i] === '#') continue;
+      const r = Math.floor(i / N), c = i % N;
+      const a = (c === 0 || sol[i - 1] === '#') && c < N - 1 && sol[i + 1] !== '#';
+      const d = (r === 0 || sol[i - N] === '#') && r < N - 1 && sol[i + N] !== '#';
+      if (a || d) { num[i] = k; if (a) starts.across[k] = i; if (d) starts.down[k] = i; k++; }
+    }
+    const wordCells = (dir, i) => {
+      const step = dir === 'across' ? 1 : N, out = [];
+      let j = i;
+      while (j - step >= 0 && sol[j - step] !== '#' && (dir === 'down' || Math.floor((j - 1) / N) === Math.floor(j / N))) j -= step;
+      while (j < 25 && sol[j] !== '#') { out.push(j); if (dir === 'across' && j % N === N - 1) break; j += step; }
+      return out;
+    };
+    const numOf = (dir, i) => num[wordCells(dir, i)[0]];
+    let sel = 1, dir = 'across';
+
+    const grid = el('div', { class: 'xw' });
+    const cells = [];
+    for (let i = 0; i < 25; i++) {
+      const c = el('div', { class: 'xc' + (sol[i] === '#' ? ' blk' : '') });
+      if (num[i]) c.append(el('span', { class: 'no' }, String(num[i])));
+      const v = el('span', { class: 'v' }); c.append(v);
+      c.addEventListener('pointerdown', e => {
+        e.preventDefault();
+        if (sol[i] === '#' || game.done) return;
+        if (sel === i) dir = dir === 'across' ? 'down' : 'across'; else sel = i;
+        render();
+      });
+      cells.push({ c, v }); grid.append(c);
+    }
+    const bar = el('div', { class: 'clue-bar', onclick: () => { dir = dir === 'across' ? 'down' : 'across'; render(); } });
+    const clueEls = { across: {}, down: {} };
+    const cols = ['across', 'down'].map(d => el('div', {}, el('h3', {}, d),
+      ...Object.entries(CLUES[d]).map(([n, t]) => {
+        const p = el('p', { onclick: () => { if (game.done) return; dir = d; sel = starts[d][n]; render(); } }, el('b', {}, n + ' '), t);
+        clueEls[d][n] = p; return p;
+      })));
+    const kb = el('div', { class: 'kb' });
+    ['qwertyuiop', 'asdfghjkl', 'zxcvbnm-'].forEach(line => {
+      const kr = el('div', { class: 'krow' });
+      for (const ch of line) {
+        const b = el('button', { class: 'key' + (ch === '-' ? ' wide' : '') }, ch === '-' ? '⌫' : ch);
+        b.addEventListener('click', () => press(ch === '-' ? 'Backspace' : ch));
+        kr.append(b);
+      }
+      kb.append(kr);
+    });
+    game.board.append(grid, bar, kb, el('div', { class: 'clues' }, ...cols));
+
+    function render() {
+      const wc = new Set(wordCells(dir, sel));
+      cells.forEach(({ c, v }, i) => {
+        v.textContent = st[i];
+        c.classList.toggle('sel', i === sel && !game.done);
+        c.classList.toggle('word', wc.has(i) && i !== sel && !game.done);
+      });
+      const n = numOf(dir, sel);
+      bar.innerHTML = `<b>${n} ${dir === 'across' ? 'Across' : 'Down'}</b><span>${CLUES[dir][n]}</span>`;
+      for (const d of ['across', 'down']) for (const [m, p] of Object.entries(clueEls[d])) p.classList.toggle('cur', d === dir && +m === n && !game.done);
+    }
+    function move(delta) {
+      const wc = wordCells(dir, sel), k = wc.indexOf(sel) + delta;
+      if (k >= 0 && k < wc.length) sel = wc[k];
+    }
+    function press(key) {
+      if (game.done) return;
+      if (key === 'Backspace') { if (!st[sel]) move(-1); st[sel] = ''; }
+      else if (/^[a-z]$/.test(key)) { st[sel] = key; move(1); }
+      else return;
+      game.save(st); render();
+      if (st.every((ch, i) => sol[i] === '#' || ch === sol[i])) { game.solve(); kb.remove(); bar.remove(); render(); }
+    }
+    addEventListener('keydown', e => {
+      if (e.metaKey || e.ctrlKey || e.altKey || game.done) return;
+      if (e.key === 'Backspace' || /^[a-zA-Z]$/.test(e.key)) { e.preventDefault(); press(e.key.length === 1 ? e.key.toLowerCase() : e.key); }
+      else if (e.key.startsWith('Arrow')) {
+        e.preventDefault();
+        const want = e.key === 'ArrowLeft' || e.key === 'ArrowRight' ? 'across' : 'down';
+        if (dir !== want) dir = want; else move(e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : -1);
+        render();
+      }
+    });
+    game.check(() => {
+      let bad = 0;
+      st.forEach((ch, i) => { if (ch && ch !== sol[i]) { bad++; game.flash(cells[i].c); } });
+      return bad;
+    });
+    if (game.done) { kb.remove(); bar.remove(); }
+    render();
+  },
+});
+</script>
+</body>
+</html>

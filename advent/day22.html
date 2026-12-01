@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Day 22</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎄</text></svg>">
+<link rel="stylesheet" href="shared.css">
+<style>
+  .fg { width: min(96vw, 480px); display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .fg .w { min-height: 64px; border-radius: 8px; border: 0; background: #e9e0cc; font: 700 clamp(11px, 3.3vw, 15px) var(--sans);
+    text-transform: uppercase; color: var(--ink); cursor: pointer; padding: 4px 2px; touch-action: manipulation; word-break: break-word; }
+  .fg .w.on { background: #5c5145; color: #fff; }
+  .fg .grp { grid-column: 1 / -1; min-height: 64px; border-radius: 8px; display: grid; place-items: center; text-align: center; padding: 6px; animation: pop .35s ease; }
+  .fg .grp b { display: block; font: 800 15px var(--sans); text-transform: uppercase; letter-spacing: .5px; }
+  .fg .grp span { font-size: 13px; text-transform: uppercase; }
+  @keyframes pop { 0% { transform: scale(.92); } 60% { transform: scale(1.03); } }
+  .fg.shake { animation: shake .4s; }
+  @keyframes shake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
+  .lives { display: flex; gap: 6px; align-items: center; font-size: 14px; color: var(--ink-soft); }
+  .lives i { width: 12px; height: 12px; border-radius: 50%; background: var(--red); display: inline-block; }
+  .lives i.gone { background: #d9cfbd; }
+</style>
+</head>
+<body>
+<script src="shared.js"></script>
+<script>
+'use strict';
+// Four groups of four. Group names are revealed once found.
+const GROUPS = [
+  { name: 'Santa’s reindeer', words: ['DASHER', 'DANCER', 'VIXEN', 'COMET'], color: '#f6dc8c' },
+  { name: 'On top of the tree', words: ['STAR', 'ANGEL', 'BOW', 'FAIRY'], color: '#bfe0b8' },
+  { name: 'Snow___', words: ['BALL', 'MAN', 'FLAKE', 'DRIFT'], color: '#b9cdee' },
+  { name: 'Christmas dinner', words: ['TURKEY', 'GRAVY', 'STUFFING', 'SPROUTS'], color: '#e2c3e6' },
+];
+Advent.start({
+  day: 22,
+  title: 'Four Groups',
+  rules: `<p>Sort the sixteen words into four hidden groups of four.</p>
+    <ul><li>Select four words and tap <b>Submit</b>.</li>
+    <li>Watch out for words that seem to fit more than one group!</li>
+    <li>You have four lives. Run out and the board resets (the clock keeps running).</li></ul>`,
+  mount(game) {
+    const { el } = game;
+    const all = GROUPS.flatMap(g => g.words);
+    let st = game.state;
+    if (!st) { st = { order: all.slice().sort(() => Math.random() - .5), found: [], lives: 4, guesses: [] }; }
+    let picked = new Set();
+    const board = el('div', { class: 'fg' });
+    const lives = el('div', { class: 'lives' });
+    game.board.append(board, lives);
+    const submit = game.button('Submit', doSubmit, 'primary');
+    game.button('Shuffle', () => { st.order.sort(() => Math.random() - .5); game.save(st); render(); });
+    game.button('Deselect', () => { picked.clear(); render(); });
+
+    function render() {
+      board.innerHTML = '';
+      for (const gi of st.found) {
+        const g = GROUPS[gi];
+        const d = el('div', { class: 'grp' }, el('div', {}, el('b', {}, g.name), el('span', {}, g.words.join(', '))));
+        d.style.background = g.color; board.append(d);
+      }
+      for (const w of st.order) {
+        if (st.found.some(gi => GROUPS[gi].words.includes(w))) continue;
+        const b = el('button', { class: 'w' + (picked.has(w) ? ' on' : '') }, w);
+        b.addEventListener('click', () => {
+          if (game.done) return;
+          if (picked.has(w)) picked.delete(w); else if (picked.size < 4) picked.add(w);
+          render();
+        });
+        board.append(b);
+      }
+      lives.innerHTML = 'Lives: ' + [0, 1, 2, 3].map(k => `<i class="${k < st.lives ? '' : 'gone'}"></i>`).join('');
+      submit.disabled = picked.size !== 4;
+      if (game.done) lives.remove();
+    }
+    function doSubmit() {
+      if (picked.size !== 4) return;
+      const key = [...picked].sort().join('|');
+      if (st.guesses.includes(key)) { game.toast('Already tried that one'); return; }
+      st.guesses.push(key);
+      const gi = GROUPS.findIndex(g => g.words.every(w => picked.has(w)));
+      if (gi >= 0) {
+        st.found.push(gi); picked.clear();
+        game.save(st); render();
+        if (st.found.length === 4) game.solve();
+        return;
+      }
+      const best = Math.max(...GROUPS.map(g => g.words.filter(w => picked.has(w)).length));
+      st.lives--;
+      board.classList.remove('shake'); void board.offsetWidth; board.classList.add('shake');
+      if (st.lives === 0) {
+        game.toast('Out of lives. Reshuffling for another go!', 3000);
+        st = { order: all.slice().sort(() => Math.random() - .5), found: [], lives: 4, guesses: [] };
+        picked.clear();
+      } else game.toast(best === 3 ? 'One away…' : 'Not a group');
+      game.save(st); render();
+    }
+    render();
+  },
+});
+</script>
+</body>
+</html>

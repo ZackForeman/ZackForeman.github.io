@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Day 17</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎄</text></svg>">
+<link rel="stylesheet" href="shared.css">
+<style>
+  .grid { background: #c9bb9c; }
+  .cell { font: 700 clamp(18px, 6vw, 26px) var(--serif); color: var(--green-deep); }
+  .cell.sea { background: #2d4a63; }
+  .cell.dot::after { content: ''; width: 18%; aspect-ratio: 1; border-radius: 50%; background: #b4a88f; }
+  .cell.num { background: #fffaf0; }
+</style>
+</head>
+<body>
+<script src="shared.js"></script>
+<script src="grid.js"></script>
+<script>
+'use strict';
+const P = /*PUZZLE*/{"n":8,"clues":{"19":3,"9":6,"29":3,"54":1,"43":3,"61":2,"45":1,"39":5,"56":1,"49":1,"32":2},"solution":[0,1,3,7,8,9,11,13,15,16,17,19,21,23,29,31,32,33,35,39,43,45,49,51,54,56,60,61]}/*END*/;
+Advent.start({
+  day: 17,
+  title: 'Nurikabe',
+  rules: `<p>Shade cells to make a frozen sea, leaving islands of snow.</p>
+    <ul><li>Each island contains exactly one number, and that number is the island's size in cells.</li>
+    <li>Islands never touch each other side-on.</li>
+    <li>All shaded sea cells form one connected area, with no 2×2 block of sea anywhere.</li>
+    <li>Tap to cycle between sea, a • (sure it's island) and empty. Drag to paint.</li></ul>`,
+  mount(game) {
+    const n = P.n, N = n * n;
+    const clues = Object.fromEntries(Object.entries(P.clues).map(([k, v]) => [+k, v]));
+    const white = new Set(P.solution);
+    const st = game.state || Array(N).fill(0); // 0 empty, 1 sea, 2 dot
+    const B = Grid.board(game, n, n);
+    B.cells.forEach((c, i) => { if (i in clues) { c.textContent = clues[i]; c.classList.add('num'); } });
+    function render() { B.cells.forEach((c, i) => { c.classList.toggle('sea', st[i] === 1); c.classList.toggle('dot', st[i] === 2); }); }
+    function commit() {
+      game.save(st); render();
+      let ok = true;
+      for (let i = 0; i < N; i++) if ((st[i] === 1) === white.has(i)) { ok = false; break; }
+      if (ok) game.solve();
+    }
+    Grid.paint(game, B.grid,
+      i => { if (i in clues) return; st[i] = (st[i] + 1) % 3; commit(); return st[i]; },
+      (i, v) => { if (!(i in clues)) { st[i] = v; commit(); } });
+    game.check(() => {
+      let bad = 0;
+      st.forEach((v, i) => { if ((v === 1 && white.has(i)) || (v === 2 && !white.has(i))) { bad++; game.flash(B.cells[i]); } });
+      return bad;
+    });
+    game.button('Clear', () => { if (confirm('Clear the board?')) { st.fill(0); commit(); } });
+    render();
+  },
+});
+</script>
+</body>
+</html>

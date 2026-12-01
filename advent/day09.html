@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Day 9</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎄</text></svg>">
+<link rel="stylesheet" href="shared.css">
+<style>
+  .ng .cell .cl { position: absolute; top: 2px; left: 3px; font: 700 clamp(9px, 2.6vw, 12px)/1 var(--sans); color: var(--wood); }
+  .grid.ng { background: #c9bb9c; }
+</style>
+</head>
+<body>
+<script src="shared.js"></script>
+<script src="grid.js"></script>
+<script src="numgrid.js"></script>
+<script>
+'use strict';
+const P = /*PUZZLE*/{"n":6,"cages":[[[33,34,35],"+",6],[[2,3,4,10],"\u00d7",150],[[14,20,26],"+",12],[[12,13,18,19],"+",8],[[8,9,15],"\u00d7",8],[[23,29],"+",4],[[6,7],"\u2212",1],[[24,30],"\u2212",1],[[16,17,22],"\u00d7",120],[[21,27],"\u00f7",3],[[25,31,32],"\u00d7",80],[[0,1],"\u00f7",6],[[28],"=",3],[[5,11],"+",10]],"solution":[1,6,3,5,2,4,4,3,2,1,5,6,3,2,1,4,6,5,2,1,5,6,4,3,5,4,6,2,3,1,6,5,4,3,1,2]}/*END*/;
+Advent.start({
+  day: 9,
+  title: 'Math Cages',
+  rules: `<p>Fill the grid with 1–6 so that each row and each column contains every digit once.</p>
+    <ul><li>The digits in each outlined cage combine to its target using the operation shown. For − and ÷, start with the bigger number.</li>
+    <li>Digits may repeat within a cage, as long as they're in different rows and columns.</li></ul>`,
+  mount(game) {
+    const n = P.n;
+    const cageOf = Array(n * n);
+    P.cages.forEach(([cells], k) => cells.forEach(i => { cageOf[i] = k; }));
+    mountNumGrid(game, {
+      rows: n, cols: n, digits: n, solution: P.solution, notesInset: '14px 2px 1px 2px',
+      decorate(B) {
+        B.cells.forEach((c, i) => {
+          const r = Math.floor(i / n), col = i % n, sh = [];
+          const T = '#3b332a';
+          if (r === 0 || cageOf[i - n] !== cageOf[i]) sh.push(`inset 0 2px 0 ${T}`);
+          if (r === n - 1 || cageOf[i + n] !== cageOf[i]) sh.push(`inset 0 -2px 0 ${T}`);
+          if (col === 0 || cageOf[i - 1] !== cageOf[i]) sh.push(`inset 2px 0 0 ${T}`);
+          if (col === n - 1 || cageOf[i + 1] !== cageOf[i]) sh.push(`inset -2px 0 0 ${T}`);
+          c.style.boxShadow = sh.join(',');
+        });
+        P.cages.forEach(([cells, op, t]) => {
+          B.cells[Math.min(...cells)].append(game.el('span', { class: 'cl' }, op === '=' ? String(t) : `${t}${op}`));
+        });
+      },
+    });
+  },
+});
+</script>
+</body>
+</html>

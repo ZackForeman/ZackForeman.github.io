@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Day 13</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎄</text></svg>">
+<link rel="stylesheet" href="shared.css">
+<style>
+  .hs { width: var(--board); touch-action: none; user-select: none; -webkit-user-select: none;
+    background: radial-gradient(circle at 30% 20%, #e4eef5, #cfdce8); border-radius: 10px; box-shadow: inset 0 0 0 1.5px #b9c8d6; }
+  .hs .isl circle { fill: #fffaf0; stroke: #3b332a; stroke-width: .06; }
+  .hs .isl.full circle { fill: #c8e0c4; }
+  .hs .isl.sel circle { fill: var(--sel); stroke: var(--red); }
+  .hs .isl.bad circle { fill: #f6c3bd; }
+  .hs .isl text { font: 700 .46px var(--sans); fill: #2b2620; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+  .hs line { stroke: #7a4b2a; stroke-width: .08; stroke-linecap: round; }
+</style>
+</head>
+<body>
+<script src="shared.js"></script>
+<script src="grid.js"></script>
+<script>
+'use strict';
+const P = /*PUZZLE*/{"n":9,"islands":{"1":2,"3":5,"37":3,"5":5,"7":3,"73":3,"41":2,"75":5,"77":2,"80":2,"17":1,"19":2,"21":5,"53":2,"23":8,"57":4,"61":2,"25":4},"solution":[[1,3,2],[3,5,1],[3,21,2],[5,7,2],[5,23,2],[7,25,1],[73,75,2],[75,77,1],[77,80,1],[17,53,1],[19,37,2],[21,23,2],[21,57,1],[23,25,2],[23,41,2],[25,61,1],[37,73,1],[53,80,1],[57,61,1],[57,75,2]]}/*END*/;
+Advent.start({
+  day: 13,
+  title: 'Bridges',
+  rules: `<p>Connect all the snowy islands into one network using bridges.</p>
+    <ul><li>Each number is how many bridges end at that island.</li>
+    <li>Bridges run straight (horizontally or vertically), never cross, and at most two join any pair of islands.</li>
+    <li>Drag from one island to a neighbour (or tap one, then the other) to add a bridge. A third time removes them.</li></ul>`,
+  mount(game) {
+    const n = P.n, K = Grid.key;
+    const nums = Object.fromEntries(Object.entries(P.islands).map(([k, v]) => [+k, v]));
+    const sol = new Map(P.solution.map(([a, b, k]) => [K(a, b), k]));
+    const st = game.state || {};
+    const ids = Object.keys(nums).map(Number);
+    const rs = ids.map(i => Math.floor(i / n)), cs = ids.map(i => i % n);
+    const x0 = Math.min(...cs) - .15, y0 = Math.min(...rs) - .15, w = Math.max(...cs) - Math.min(...cs) + 1.3, h = Math.max(...rs) - Math.min(...rs) + 1.3;
+    const svg = Grid.svg('svg', { class: 'hs', viewBox: `${x0} ${y0} ${w} ${h}`, style: `aspect-ratio:${w}/${h}` });
+    const gB = Grid.svg('g'), gI = Grid.svg('g');
+    svg.append(gB, gI);
+    const islEl = {};
+    for (const i of Object.keys(nums).map(Number)) {
+      const g = Grid.svg('g', { class: 'isl' });
+      g.append(Grid.svg('circle', { cx: i % n + .5, cy: Math.floor(i / n) + .5, r: .36 }));
+      const t = Grid.svg('text', { x: i % n + .5, y: Math.floor(i / n) + .53 }); t.textContent = nums[i];
+      g.append(t); gI.append(g); islEl[i] = g;
+    }
+    game.board.append(svg);
+
+    // neighbour island in each direction
+    function neighbour(i, dr, dc) {
+      let r = Math.floor(i / n) + dr, c = i % n + dc;
+      while (r >= 0 && r < n && c >= 0 && c < n) { const j = r * n + c; if (j in nums) return j; r += dr; c += dc; }
+      return -1;
+    }
+    const between = (a, b) => {
+      const out = [], ra = Math.floor(a / n), rb = Math.floor(b / n);
+      if (ra === rb) for (let c = Math.min(a, b) % n + 1; c < Math.max(a, b) % n; c++) out.push(ra * n + c);
+      else for (let r = Math.min(ra, rb) + 1; r < Math.max(ra, rb); r++) out.push(r * n + a % n);
+      return out;
+    };
+    function crosses(a, b) {
+      const mine = new Set(between(a, b));
+      for (const [k, v] of Object.entries(st)) {
+        if (!v || k === K(a, b)) continue;
+        const [x, y] = k.split('-').map(Number);
+        if (between(x, y).some(c => mine.has(c)) && (Math.floor(x / n) === Math.floor(y / n)) !== (Math.floor(a / n) === Math.floor(b / n))) return true;
+      }
+      return false;
+    }
+    function render() {
+      gB.innerHTML = '';
+      const cnt = {};
+      for (const [k, v] of Object.entries(st)) {
+        if (!v) continue;
+        const [a, b] = k.split('-').map(Number);
+        cnt[a] = (cnt[a] || 0) + v; cnt[b] = (cnt[b] || 0) + v;
+        const x1 = a % n + .5, y1 = Math.floor(a / n) + .5, x2 = b % n + .5, y2 = Math.floor(b / n) + .5;
+        const horiz = y1 === y2;
+        const offs = v === 2 ? [-.09, .09] : [0];
+        for (const o of offs) gB.append(Grid.svg('line', { x1: x1 + (horiz ? 0 : o), y1: y1 + (horiz ? o : 0), x2: x2 + (horiz ? 0 : o), y2: y2 + (horiz ? o : 0) }));
+      }
+      for (const [i, g] of Object.entries(islEl)) { g.classList.toggle('full', (cnt[i] || 0) === nums[i]); g.classList.toggle('sel', +i === selected); }
+    }
+    function commit() {
+      game.save(st); render();
+      const on = Object.entries(st).filter(([, v]) => v);
+      if (on.length === sol.size && on.every(([k, v]) => sol.get(k) === v)) game.solve();
+    }
+    function cycle(a, b) {
+      const k = K(a, b);
+      const next = ((st[k] || 0) + 1) % 3;
+      if (next === 1 && crosses(a, b)) { game.toast('Bridges can’t cross'); return; }
+      if (next) st[k] = next; else delete st[k];
+      commit();
+    }
+    function toSvg(e) { const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; return pt.matrixTransform(svg.getScreenCTM().inverse()); }
+    function islandAt(p) {
+      const r = Math.floor(p.y), c = Math.floor(p.x), i = r * n + c;
+      return r >= 0 && r < n && c >= 0 && c < n && (i in nums) ? i : -1;
+    }
+    let selected = -1, down = null;
+    svg.addEventListener('pointerdown', e => {
+      if (game.done) return;
+      e.preventDefault();
+      const p = toSvg(e), i = islandAt(p);
+      down = { i, p };
+      if (i >= 0 && selected >= 0 && i !== selected) {
+        const dirs = [[0, 1], [0, -1], [1, 0], [-1, 0]];
+        if (dirs.some(([dr, dc]) => neighbour(selected, dr, dc) === i)) { cycle(selected, i); selected = -1; render(); down = null; return; }
+      }
+    });
+    addEventListener('pointerup', e => {
+      if (!down || game.done) { down = null; return; }
+      const p = toSvg(e), { i } = down;
+      down = null;
+      if (i < 0) { selected = -1; render(); return; }
+      const dx = p.x - (i % n + .5), dy = p.y - (Math.floor(i / n) + .5);
+      if (Math.hypot(dx, dy) < .45) { selected = selected === i ? -1 : i; render(); return; }
+      const [dr, dc] = Math.abs(dx) > Math.abs(dy) ? [0, Math.sign(dx)] : [Math.sign(dy), 0];
+      const j = neighbour(i, dr, dc);
+      selected = -1;
+      if (j >= 0) cycle(i, j); else render();
+    });
+    game.check(() => {
+      let bad = 0;
+      const wrong = new Set();
+      for (const [k, v] of Object.entries(st)) if (v && (sol.get(k) || 0) < v) k.split('-').forEach(x => wrong.add(+x));
+      wrong.forEach(i => { bad++; islEl[i].classList.add('bad'); setTimeout(() => islEl[i].classList.remove('bad'), 2400); });
+      return bad;
+    });
+    game.button('Clear', () => { if (confirm('Clear the board?')) { for (const k in st) delete st[k]; commit(); } });
+    render();
+  },
+});
+</script>
+</body>
+</html>

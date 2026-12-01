@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Day 23</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎄</text></svg>">
+<link rel="stylesheet" href="shared.css">
+</head>
+<body>
+<script src="shared.js"></script>
+<script src="grid.js"></script>
+<script src="tracks.js"></script>
+<script>
+'use strict';
+const P = /*PUZZLE*/{"n":10,"entry":6,"exit":4,"rows":[2,7,9,7,5,5,2,1,6,8],"cols":[5,6,7,5,4,4,4,3,8,6],"givens":{"60":"LU","94":"DL","16":"DR","41":"RU"},"solution":[[50,60],[50,51],[51,52],[52,53],[43,53],[42,43],[41,42],[31,41],[21,31],[20,21],[10,20],[0,10],[0,1],[1,11],[11,12],[12,22],[22,32],[32,33],[33,34],[24,34],[24,25],[25,35],[35,36],[26,36],[16,26],[16,17],[17,27],[27,28],[18,28],[18,19],[19,29],[29,39],[39,49],[48,49],[48,58],[58,68],[68,78],[78,88],[88,89],[89,99],[98,99],[97,98],[96,97],[95,96],[85,95],[84,85],[83,84],[82,83],[82,92],[92,93],[93,94]]}/*END*/;
+Advent.start({
+  day: 23,
+  title: 'Train Tracks II',
+  rules: `<p>Lay one continuous railway from <b style="color:var(--red)">A</b> to <b style="color:var(--red)">B</b>.</p>
+    <ul><li>The numbers give how many cells in each row and column contain track.</li>
+    <li>Track only goes straight or turns 90°. It never branches or crosses itself, and there are no separate loops.</li>
+    <li>Darker pieces are given. Drag between cells to lay track, and drag over it again to remove it. Tap an empty cell to mark it ×.</li></ul>`,
+  mount: game => mountTracks(game, P),
+});
+</script>
+</body>
+</html>
