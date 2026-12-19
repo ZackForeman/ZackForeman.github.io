@@ -67,7 +67,6 @@
   }
   .door25 small { display: block; font: 500 13px var(--sans); color: var(--gold-soft); margin-top: 4px; }
   .door25.show { display: block; }
-  .door25.open { animation: glow 2.2s ease-in-out infinite; }
 
   .progress { text-align: center; margin-top: 18px; color: var(--gold-soft); font-size: 14px; }
   .progress b { color: #fff; }
@@ -129,7 +128,7 @@ const d25 = document.getElementById('door25');
 const s25 = Advent.door25();
 if (s25 !== 'hidden') {
   d25.classList.add('show');
-  if (s25 === 'open') { d25.classList.add('open'); d25.href = 'day25.html'; d25.innerHTML = '25 🎁<small>Something for you, merry Christmas</small>'; }
+  if (s25 === 'open') { d25.classList.add('open'); d25.href = 'day25.html'; d25.innerHTML = '25<small>Christmas Day</small>'; }
   else if (s25 === 'sealed') d25.innerHTML = '25 🔒<small>All 24 solved! This one opens on Christmas Day.</small>';
   else d25.innerHTML = '25 🔒<small>Solve all 24 doors to open this one.</small>';
 }

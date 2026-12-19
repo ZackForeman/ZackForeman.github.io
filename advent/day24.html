@@ -7,20 +7,28 @@
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⭐</text></svg>">
 <link rel="stylesheet" href="shared.css">
 <style>
+  /* ---------- Page ---------- */
+  body { background: radial-gradient(ellipse at top, #1d3263 0%, #0c1630 55%, #070d22 100%) fixed; }
+  main.play { gap: 12px; }
+  .rules { color: #e9eef8; }
+  .rules b { color: #ffd54a; }
+  .solved-note { background: var(--gold-soft); }
+  @media (min-height: 760px) { .board-wrap > .scene { position: sticky; top: calc(58px + env(safe-area-inset-top)); z-index: 5; } }
+
   /* ---------- Scene ---------- */
   .scene { position: relative; width: var(--board); aspect-ratio: 400 / 250; border-radius: 14px; overflow: hidden;
     box-shadow: 0 10px 30px rgba(0,0,0,.3), inset 0 0 0 3px var(--gold); background: #0c1630; }
   .scene svg, .scene canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
   .scene canvas { pointer-events: none; }
   .bulb { fill: #3a463d; transition: fill .4s ease calc(var(--i) * 25ms), filter .4s ease calc(var(--i) * 25ms); }
-  .lit1 .bulb { fill: var(--c); filter: url(#glow); animation: twinkle 2.4s ease-in-out calc(var(--i) * -173ms) infinite; }
+  .bulb.on, .lit1 .bulb { fill: var(--c); filter: url(#glow); animation: twinkle 2.4s ease-in-out calc(var(--i) * -173ms) infinite; }
   @keyframes twinkle { 50% { opacity: .55; } }
   .wire { stroke: #4a5a4c; transition: stroke .6s; }
   .lit1 .wire { stroke: #c9a24a; }
   .orn { fill: #2f4a3b; transition: fill .5s ease calc(var(--i) * 90ms), transform .5s ease calc(var(--i) * 90ms); transform-box: fill-box; transform-origin: center; }
   .orn-shine { opacity: 0; transition: opacity .5s ease calc(var(--i) * 90ms); }
-  .lit3 .orn { fill: var(--c); animation: ornpop .5s ease calc(var(--i) * 90ms) both; }
-  .lit3 .orn-shine { opacity: .8; }
+  .orn.on, .lit3 .orn { fill: var(--c); animation: ornpop .5s ease calc(var(--i) * 90ms) both; }
+  .orn-shine.on, .lit3 .orn-shine { opacity: .8; }
   @keyframes ornpop { 0% { transform: scale(.4); } 70% { transform: scale(1.25); } 100% { transform: scale(1); } }
   .star { fill: #3d4436; stroke: #6b6b55; stroke-width: 1.2; transform-box: fill-box; transform-origin: center; transition: fill .6s; }
   .rays { opacity: 0; transform-box: view-box; transform-origin: 200px 34px; }
@@ -30,6 +38,10 @@
   @keyframes spin { to { transform: rotate(360deg); } }
   .rail { stroke: #4b4f5e; transition: stroke .6s; }
   .lit2 .rail { stroke: #a8a8b8; }
+  .arc { fill: none; stroke: #ffd54a; stroke-width: 2.4; stroke-linecap: round; filter: url(#glow); transition: stroke-dasharray .4s ease; }
+  .lit2 .arc { opacity: 0; transition: opacity 1s; }
+  .star-warm { fill: #ffd54a; stroke: #ffe27a; stroke-width: 1.5; opacity: 0; transition: opacity .4s; pointer-events: none; }
+  .lit4 .star-warm { opacity: 0 !important; }
   .train { opacity: 0; transition: opacity .6s; }
   .lit2 .train { opacity: 1; }
   .chase .bulb { animation: chase 1.1s ease-in-out calc(var(--h) * 4ms) 3, twinkle 2.4s ease-in-out calc(var(--i) * -173ms + 3.4s) infinite; }
@@ -43,11 +55,12 @@
   canvas.fireworks { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 45; pointer-events: none; }
 
   /* ---------- Round chips & host ---------- */
-  .chips { display: flex; gap: 6px; width: var(--board); justify-content: space-between; }
-  .chip { flex: 1; text-align: center; padding: 6px 2px; border-radius: 999px; font: 600 12px var(--sans); background: #e9e0cc; color: var(--ink-soft); white-space: nowrap; }
+  .chips { display: flex; position: relative; z-index: 1; gap: 6px; width: var(--board); justify-content: space-between; }
+  .chip { flex: 1; text-align: center; padding: 6px 2px; border-radius: 999px; font: 600 12px var(--sans); background: rgba(255,255,255,.12); color: #c9d3e6; white-space: nowrap; }
   .chip.cur { background: var(--gold-soft); color: var(--wood); box-shadow: inset 0 0 0 2px var(--gold); }
   .chip.done { background: var(--green); color: var(--cream); }
-  .round-host { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; transition: opacity .4s; }
+  .round-host { display: flex; flex-direction: column; align-items: center; gap: 12px; width: min(100%, 520px); padding: 16px 6px 20px;
+    background: var(--cream); border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,.35), inset 0 0 0 2px rgba(201,154,59,.5); transition: opacity .4s; }
   .round-host.fade { opacity: 0; }
   .round-title { font: 700 22px var(--serif); color: var(--green-deep); margin: 4px 0 0; text-align: center; }
   .round-rules { max-width: 460px; font-size: 14px; line-height: 1.45; color: var(--ink); text-align: center; margin: 0 12px; }
@@ -127,6 +140,7 @@ function buildScene() {
   const rails = S('g', { fill: 'none', 'stroke-width': 2 }, svg);
   S('ellipse', { cx: C.x, cy: C.y - 2, rx: C.rx, ry: C.ry, class: 'rail' }, rails);
   S('ellipse', { cx: C.x, cy: C.y + 2, rx: C.rx, ry: C.ry, class: 'rail' }, rails);
+  const arc = S('ellipse', { cx: C.x, cy: C.y, rx: C.rx, ry: C.ry, class: 'arc', pathLength: 100, 'stroke-dasharray': '0 100' }, svg);
   const back = S('g', {}, svg);
   // tree
   const tree = S('g', {}, svg);
@@ -137,7 +151,7 @@ function buildScene() {
   // garlands + bulbs
   const COLORS = ['#ff5a4f', '#ffd54a', '#6fd3ff', '#8dff8a', '#ff8ad8'];
   let bi = 0;
-  const bulbs = S('g', {}, svg);
+  const bulbs = S('g', {}, svg), bulbEls = [];
   for (const t of [...tiers].reverse()) {
     for (const f of [.42, .78]) {
       const y0 = t.top + f * (t.bot - t.top), hw = t.w * (y0 - t.top) / (t.bot - t.top) * .9;
@@ -153,6 +167,7 @@ function buildScene() {
         b.style.setProperty('--c', COLORS[bi % COLORS.length]);
         b.style.setProperty('--i', bi);
         b.style.setProperty('--h', Math.round(200 - y + 40));
+        bulbEls.push(b);
         bi++;
       }
     }
@@ -160,12 +175,13 @@ function buildScene() {
   // ornaments
   const ORN = [[200, 86], [186, 120], [222, 114], [170, 162], [207, 152], [240, 172], [152, 182], [216, 184], [192, 64], [178, 140]];
   const OC = ['#d33a33', '#f2c335', '#3e7fd6', '#e6e6ef', '#d33a33', '#f2c335', '#3e7fd6', '#c86bd6', '#e6e6ef', '#f2c335'];
-  const orns = S('g', {}, svg);
+  const orns = S('g', {}, svg), ornEls = [];
   ORN.forEach(([x, y], k) => {
     const o = S('circle', { cx: x, cy: y, r: 5.2, class: 'orn' }, orns);
     o.style.setProperty('--c', OC[k]); o.style.setProperty('--i', k);
     const sh = S('circle', { cx: x - 1.6, cy: y - 1.7, r: 1.3, fill: '#fff', class: 'orn-shine' }, orns);
     sh.style.setProperty('--i', k);
+    ornEls.push([o, sh]);
   });
   // star + rays
   const rays = S('g', { class: 'rays' }, svg);
@@ -173,6 +189,7 @@ function buildScene() {
   const star = [];
   for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + k * Math.PI / 5, r = k % 2 ? 6.5 : 15; star.push(`${200 + r * Math.cos(a)} ${34 + r * Math.sin(a)}`); }
   S('path', { d: 'M' + star.join('L') + 'Z', class: 'star' }, svg);
+  const warm = S('path', { d: 'M' + star.join('L') + 'Z', class: 'star-warm', filter: 'url(#glow)' }, svg);
   // gifts
   const gifts = S('g', {}, svg);
   [[150, 196, 20, 16, '#c9343a', '#f2c335'], [232, 198, 18, 14, '#3e6fb0', '#eef3f9'], [252, 200, 14, 12, '#2a7a4f', '#f2c335']]
@@ -228,6 +245,14 @@ function buildScene() {
   return {
     el: wrap, banner,
     light(n) { lit = n; for (let k = 1; k <= 4; k++) svg.classList.toggle('lit' + k, n >= k); },
+    /** Live progress inside round k, f in 0..1 (amount entered, not correctness). */
+    progress(k, f) {
+      f = Math.max(0, Math.min(1, f || 0));
+      if (k === 0) { const order = [...bulbEls].sort((a, b) => +b.getAttribute('cy') - +a.getAttribute('cy')); const n = Math.round(f * order.length); order.forEach((b, j) => b.classList.toggle('on', j < n)); }
+      if (k === 1) arc.setAttribute('stroke-dasharray', `${(f * 100).toFixed(1)} 100`);
+      if (k === 2) { const n = Math.round(f * ornEls.length); ornEls.forEach(([o, sh], j) => { o.classList.toggle('on', j < n); sh.classList.toggle('on', j < n); }); }
+      if (k === 3) warm.style.opacity = f ? (.2 + f * .7).toFixed(2) : 0;
+    },
     party() { speed = .016; snowRate = 4; svg.classList.add('chase'); },
     calm() { speed = .008; snowRate = 1.5; },
   };
@@ -404,6 +429,17 @@ Advent.start({
       ROUNDS.forEach((r, k) => chips.append(el('div', { class: 'chip' + (k < S.round ? ' done' : k === S.round ? ' cur' : '') }, (k < S.round ? '✓ ' : '') + r.chip)));
     }
 
+    const XW_LETTERS = XW_GRID.join('').replace(/#/g, '').length;
+    const TRACK_CELLS = new Set(P.r2.solution.flat()).size;
+    const STAR_CELLS = P.r4.solution.join('').split('#').length - 1;
+    function measure(k, st) {
+      if (!st) return 0;
+      if (k === 0) return st.v.filter(Boolean).length / st.v.length;
+      if (k === 1) { const c = new Set(Object.keys(P.r2.givens).map(Number)); st.e.forEach(e => e.split('-').forEach(x => c.add(+x))); return c.size / TRACK_CELLS; }
+      if (k === 2) return st.filter(Boolean).length / XW_LETTERS;
+      if (k === 3) return st.filter(v => v === 1).length / STAR_CELLS;
+    }
+
     function subGame(k) {
       const box = el('div', { class: 'round' }), tb = el('div', { class: 'toolbar' });
       let done = false;
@@ -411,7 +447,7 @@ Advent.start({
         day: 24, board: box, toolbar: tb, status: el('div', { class: 'status' }), el, toast: game.toast, flash: game.flash,
         get state() { return S.rounds[k] || null; },
         get done() { return done || game.done; },
-        save(st) { if (done) return; S.rounds[k] = st; game.save(S); },
+        save(st) { if (done) return; S.rounds[k] = st; game.save(S); scene.progress(k, measure(k, st)); },
         solve() { if (done) return; done = true; roundSolved(k); },
         button(label, fn, cls = '') { const b = el('button', { class: `btn ${cls}`, onclick: () => { if (!done) fn(b); } }, label); tb.append(b); return b; },
         check(fn) {
@@ -429,6 +465,7 @@ Advent.start({
       if (k === 1) mountTracks(sg, P.r2);
       if (k === 2) mountMiniXW(sg, XW_GRID, XW_CLUES);
       if (k === 3) mountNonogram(sg, P.r4, { solvedColor: '#d9a520' });
+      scene.progress(k, measure(k, S.rounds[k]));
     }
 
     const toTop = () => scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
