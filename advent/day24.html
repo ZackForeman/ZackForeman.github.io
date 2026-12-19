@@ -21,8 +21,12 @@
   .scene svg, .scene canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
   .scene canvas { pointer-events: none; }
   .bulb { fill: #3a463d; transition: fill .4s ease calc(var(--i) * 25ms), filter .4s ease calc(var(--i) * 25ms); }
-  .bulb.on, .lit1 .bulb { fill: var(--c); filter: url(#glow); animation: twinkle 2.4s ease-in-out calc(var(--i) * -173ms) infinite; }
+  .bulb.on, .lit1 .bulb { fill: var(--c); animation: twinkle 2.4s ease-in-out calc(var(--i) * -173ms) infinite; }
   @keyframes twinkle { 50% { opacity: .55; } }
+  .halo { fill: var(--c); opacity: 0; transition: opacity .4s ease calc(var(--i) * 25ms); }
+  .halo.on, .lit1 .halo { opacity: .3; animation: twinkle 2.4s ease-in-out calc(var(--i) * -173ms) infinite; }
+  .star-halo { opacity: 0; transition: opacity .8s; }
+  .lit4 .star-halo { opacity: 1; }
   .wire { stroke: #4a5a4c; transition: stroke .6s; }
   .lit1 .wire { stroke: #c9a24a; }
   .orn { fill: #2f4a3b; transition: fill .5s ease calc(var(--i) * 90ms), transform .5s ease calc(var(--i) * 90ms); transform-box: fill-box; transform-origin: center; }
@@ -32,13 +36,13 @@
   @keyframes ornpop { 0% { transform: scale(.4); } 70% { transform: scale(1.25); } 100% { transform: scale(1); } }
   .star { fill: #3d4436; stroke: #6b6b55; stroke-width: 1.2; transform-box: fill-box; transform-origin: center; transition: fill .6s; }
   .rays { opacity: 0; transform-box: view-box; transform-origin: 200px 34px; }
-  .lit4 .star { fill: #ffd54a; stroke: #e0a91a; filter: url(#bigglow); animation: starpop 1s cubic-bezier(.2,1.6,.4,1) both; }
+  .lit4 .star { fill: #ffd54a; stroke: #e0a91a; animation: starpop 1s cubic-bezier(.2,1.6,.4,1) both; }
   .lit4 .rays { opacity: .55; animation: spin 18s linear infinite; }
   @keyframes starpop { 0% { transform: scale(.3) rotate(-40deg); } 100% { transform: scale(1) rotate(0); } }
   @keyframes spin { to { transform: rotate(360deg); } }
   .rail { stroke: #4b4f5e; transition: stroke .6s; }
   .lit2 .rail { stroke: #a8a8b8; }
-  .arc { fill: none; stroke: #ffd54a; stroke-width: 2.4; stroke-linecap: round; filter: url(#glow); transition: stroke-dasharray .4s ease; }
+  .arc { fill: none; stroke: #ffd54a; stroke-width: 2.4; stroke-linecap: round; transition: stroke-dasharray .4s ease; }
   .lit2 .arc { opacity: 0; transition: opacity 1s; }
   .star-warm { fill: #ffd54a; stroke: #ffe27a; stroke-width: 1.5; opacity: 0; transition: opacity .4s; pointer-events: none; }
   .lit4 .star-warm { opacity: 0 !important; }
@@ -163,7 +167,10 @@ function buildScene() {
       }
       S('path', { d: 'M' + pts.map(p => p.join(' ')).join('L'), class: 'wire', fill: 'none', 'stroke-width': .8 }, bulbs);
       for (const [x, y] of pts) {
+        const h = S('circle', { cx: x, cy: y, r: 6, class: 'halo' }, bulbs);
+        h.style.setProperty('--c', COLORS[bi % COLORS.length]); h.style.setProperty('--i', bi);
         const b = S('circle', { cx: x, cy: y, r: 2.8, class: 'bulb' }, bulbs);
+        b.halo = h;
         b.style.setProperty('--c', COLORS[bi % COLORS.length]);
         b.style.setProperty('--i', bi);
         b.style.setProperty('--h', Math.round(200 - y + 40));
@@ -186,10 +193,11 @@ function buildScene() {
   // star + rays
   const rays = S('g', { class: 'rays' }, svg);
   for (let k = 0; k < 12; k++) S('path', { d: 'M200 34 L196 -10 L204 -10Z', fill: 'url(#ray)', transform: `rotate(${k * 30} 200 34)` }, rays);
+  S('circle', { cx: 200, cy: 34, r: 30, fill: 'url(#ray)', class: 'star-halo' }, svg);
   const star = [];
   for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + k * Math.PI / 5, r = k % 2 ? 6.5 : 15; star.push(`${200 + r * Math.cos(a)} ${34 + r * Math.sin(a)}`); }
   S('path', { d: 'M' + star.join('L') + 'Z', class: 'star' }, svg);
-  const warm = S('path', { d: 'M' + star.join('L') + 'Z', class: 'star-warm', filter: 'url(#glow)' }, svg);
+  const warm = S('path', { d: 'M' + star.join('L') + 'Z', class: 'star-warm' }, svg);
   // gifts
   const gifts = S('g', {}, svg);
   [[150, 196, 20, 16, '#c9343a', '#f2c335'], [232, 198, 18, 14, '#3e6fb0', '#eef3f9'], [252, 200, 14, 12, '#2a7a4f', '#f2c335']]
@@ -240,7 +248,7 @@ function buildScene() {
     }
     requestAnimationFrame(frame);
   }
-  size(); addEventListener('resize', size); requestAnimationFrame(frame);
+  new ResizeObserver(size).observe(canvas); requestAnimationFrame(frame);
 
   return {
     el: wrap, banner,
@@ -248,7 +256,7 @@ function buildScene() {
     /** Live progress inside round k, f in 0..1 (amount entered, not correctness). */
     progress(k, f) {
       f = Math.max(0, Math.min(1, f || 0));
-      if (k === 0) { const order = [...bulbEls].sort((a, b) => +b.getAttribute('cy') - +a.getAttribute('cy')); const n = Math.round(f * order.length); order.forEach((b, j) => b.classList.toggle('on', j < n)); }
+      if (k === 0) { const order = [...bulbEls].sort((a, b) => +b.getAttribute('cy') - +a.getAttribute('cy')); const n = Math.round(f * order.length); order.forEach((b, j) => { b.classList.toggle('on', j < n); b.halo.classList.toggle('on', j < n); }); }
       if (k === 1) arc.setAttribute('stroke-dasharray', `${(f * 100).toFixed(1)} 100`);
       if (k === 2) { const n = Math.round(f * ornEls.length); ornEls.forEach(([o, sh], j) => { o.classList.toggle('on', j < n); sh.classList.toggle('on', j < n); }); }
       if (k === 3) warm.style.opacity = f ? (.2 + f * .7).toFixed(2) : 0;
