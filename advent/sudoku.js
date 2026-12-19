@@ -161,18 +161,18 @@ function mountSudoku(game, P) {
 }
 
 /** SVG layer with each cage drawn as a dashed polygon inset from its cells. */
-function cageLayer(cages) {
+function cageLayer(cages, n = 9) {
   const NS = 'http://www.w3.org/2000/svg', D = .085;
   const svg = document.createElementNS(NS, 'svg');
-  svg.setAttribute('class', 'cages'); svg.setAttribute('viewBox', '0 0 9 9');
+  svg.setAttribute('class', 'cages'); svg.setAttribute('viewBox', `0 0 ${n} ${n}`);
   for (const [cells] of cages) {
     const inC = new Set(cells), edges = new Map();
     const add = (x1, y1, x2, y2) => edges.set(`${x1},${y1}`, [x2, y2]);
     for (const i of cells) {
-      const r = Math.floor(i / 9), c = i % 9;
-      if (r === 0 || !inC.has(i - 9)) add(c, r, c + 1, r);
-      if (c === 8 || !inC.has(i + 1)) add(c + 1, r, c + 1, r + 1);
-      if (r === 8 || !inC.has(i + 9)) add(c + 1, r + 1, c, r + 1);
+      const r = Math.floor(i / n), c = i % n;
+      if (r === 0 || !inC.has(i - n)) add(c, r, c + 1, r);
+      if (c === n - 1 || !inC.has(i + 1)) add(c + 1, r, c + 1, r + 1);
+      if (r === n - 1 || !inC.has(i + n)) add(c + 1, r + 1, c, r + 1);
       if (c === 0 || !inC.has(i - 1)) add(c, r + 1, c, r);
     }
     // walk the boundary loop

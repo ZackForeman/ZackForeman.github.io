@@ -215,7 +215,7 @@ const Advent = (() => {
         clearInterval(tickId);
         if (!getSolved(day)) store.set(key('solved', day), { time: run.elapsed, at: Date.now() });
         markSolvedUI();
-        setTimeout(overlay, 450);
+        setTimeout(overlay, config.overlayDelay || 450);
       },
       button(label, fn, cls = '') {
         const b = el('button', { class: `btn ${cls} hide-when-done`, onclick: () => { if (!run.done) fn(b); } }, label);
