@@ -42,7 +42,7 @@ if (state !== 'open') {
   const lines = {
     sealed: ['All 24 solved!', 'This last door opens on Christmas Day.'],
     needs: ['One more door…', `Solve all 24 puzzles to open it (${Advent.solvedCount()} of 24 so far).`],
-    hidden: ['Not yet!', 'Keep solving. There’s something special at the end.'],
+    hidden: ['Not yet!', 'Solve all 24 doors to open this one.'],
   }[state];
   Advent.showLock(25, ...lines);
 } else {
