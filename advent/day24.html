@@ -233,7 +233,7 @@ function buildScene() {
       theta += speed;
       cars.forEach((g, k) => {
         const a = theta - k * .19, x = C.x + C.rx * Math.cos(a), y = C.y + C.ry * Math.sin(a);
-        const dir = -Math.sin(a) < 0 ? 1 : -1, sc = .85 + .2 * Math.sin(a);
+        const dir = -Math.sin(a) > 0 ? 1 : -1, sc = .85 + .2 * Math.sin(a);
         g.setAttribute('transform', `translate(${x} ${y}) scale(${sc * dir} ${sc})`);
         const want = Math.sin(a) > 0 ? front : back;
         if (g.parentNode !== want) want.append(g);
