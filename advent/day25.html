@@ -25,8 +25,16 @@
    ZACK: WRITE YOUR CHRISTMAS MESSAGE BELOW (between the backticks).
    Line breaks are kept exactly as you type them.
    =================================================================================== */
-const MESSAGE = `[[ Your message goes here. ]]`;
-const SIGNATURE = `[[ Your name ]]`;
+const MESSAGE = `
+Dear Fiza, 
+
+I hope you enjoyed the puzzles in this Advent Calendar. It has been fun staying up to midnight and completing them with you.  
+
+Hopefully next time I can find some more interesting games to build for you.
+
+Maybe I will do something similar again soon. It is fun having a daily game to work out and compete on.
+`;
+const SIGNATURE = `Zack Foreman`;
 /* =================================================================================== */
 
 const state = Advent.door25();
@@ -34,7 +42,7 @@ if (state !== 'open') {
   const lines = {
     sealed: ['All 24 solved!', 'This last door opens on Christmas Day.'],
     needs: ['One more door…', `Solve all 24 puzzles to open it (${Advent.solvedCount()} of 24 so far).`],
-    hidden: ['Not yet!', 'Keep solving. There’s something special at the end.'],
+    hidden: ['Not yet!', 'Solve all 24 doors to open this one.'],
   }[state];
   Advent.showLock(25, ...lines);
 } else {
@@ -44,7 +52,7 @@ if (state !== 'open') {
   document.body.append(el('div', { class: 'letter' },
     el('div', { class: 'card' },
       el('h1', {}, 'Merry Christmas 🎄'),
-      el('div', { class: 'msg' }, MESSAGE),
+      el('div', { class: 'msg' }, MESSAGE.trim()),
       el('p', { style: 'text-align:right;margin-top:18px' }, SIGNATURE),
       el('div', { class: 'stats' }, `All 24 puzzles solved · total time ${Advent.fmt(total)}`)),
     el('a', { class: 'back', href: './' }, '← Back to the calendar')));
